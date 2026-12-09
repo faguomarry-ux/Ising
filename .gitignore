@@ -1,0 +1,63 @@
+# Project environments and user-local tools. Keep uv.lock and .python-version tracked.
+.venv/
+.venv-*/
+.tools/
+.uv-cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Per-run artifacts: trajectories, checkpoints, logs and generated figures.
+# Curated, portable CSV summaries and figures belong in benchmarks/.
+/results/
+/runs/
+/outputs/
+/checkpoints/
+/wandb/
+events.out.tfevents.*
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.npy
+*.tmp
+
+# Local paper-writing workspace. Keep third-party papers and course materials local.
+/*.pdf
+/document.tex
+/main.tex
+/CLGPY.cls
+/bib/
+/fig/
+/set/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex*
+*.toc
+*.xdv
+
+# Editor, OS and private machine settings.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.swp
+*~
