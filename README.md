@@ -2,6 +2,66 @@
 
 本项目对应课程论文题一。两种算法共享零外场、开边界、最近邻铁磁 Ising 模型，取 $J=k_B=1$。先在可枚举的格点上校验概率、能量和自由能，再改变温度、训练预算或切片提议的质量。
 
+## 服务器复现实验（2026-12-12）
+
+本次使用 Linux x86_64、RTX 5090 D v2、Python 3.12.14、PyTorch 2.10.0+cu128 和 Julia 1.11.7。原始训练与采样基于提交 `083962a`。课程预算实验已完成，两篇论文图 2(a) 的结果为 **12:31（北京时间）的阶段快照**。GitHub 上的图表随提交更新。
+
+| 实验 | 已完成 | 数据与图表 |
+| --- | --- | --- |
+| 课程预算实验 | 16/16 组，176 条记录，44 组汇总 | [逐次记录](benchmarks/server-2026-12-12/study/per-run.csv) · [汇总](benchmarks/server-2026-12-12/study/aggregate.csv) · [CPU 与 GPU 对照](benchmarks/server-2026-12-12/comparison.csv) |
+| Wu，16×16 周期铁磁 Ising | 1/40 个训练点 | [独立评估](benchmarks/server-2026-12-12/wu_summary.csv) · [精确值与近似](benchmarks/server-2026-12-12/wu_reference.csv) · [PDF](benchmarks/server-2026-12-12/wu.pdf) |
+| Chen，8³ EA 自旋玻璃 | 8/276 条双复本链 | [逐链结果](benchmarks/server-2026-12-12/chains.csv) · [跨无序汇总](benchmarks/server-2026-12-12/chen_summary.csv) · [PDF](benchmarks/server-2026-12-12/chen.pdf) |
+
+### 课程实验的 CPU 与 GPU 对照
+
+二维 3×3、β=0.4、高预算下，每自旋自由能平均绝对误差及平均计算耗时如下。每组有四个种子。MPS 耗时包含到达该温度的积分路径。
+
+| 方法 | Windows CPU 误差 | Linux GPU 误差 | CPU 耗时 | GPU 耗时 |
+| --- | ---: | ---: | ---: | ---: |
+| VAN | 1.93×10⁻⁷ | 1.93×10⁻⁷ | 1.946 s | 1.293 s |
+| MPS-MH | 4.98×10⁻³ | 4.46×10⁻³ | 2.701 s | 1.510 s |
+
+两次运行的[精确转移核](benchmarks/server-2026-12-12/study/exact-kernel.csv)各数值最大差异约为 8×10⁻¹⁵，[积分网格](benchmarks/server-2026-12-12/study/integration.csv)数值一致。跨设备的随机样本会变化，以上耗时仅适用于本组硬件和预算。[温度与自关联](benchmarks/server-2026-12-12/study/sampling-tau.pdf) · [计算成本](benchmarks/server-2026-12-12/study/sampling-cost.pdf) · [二维与三维](benchmarks/server-2026-12-12/study/dimensions.pdf)
+
+### 两篇论文图 2(a) 的阶段结果
+
+**Wu 等。** 采用[作者训练脚本](https://github.com/wdphy16/stat-mech-van/blob/e4a9400b17342a78cfc32e70165dd74da2bdfab1/src_ising/reproduce.sh)中的四个网络和十个温度，种子取 42。MADE3 在 β=0.4 完成第 0 至 10000 步训练。4000 个独立评估样本给出每自旋自由能 −2.197805，标准误 0.000093，精确值 −2.199500，相对误差 0.0771%。图中每个网络单独显示，左图放大 β≥0.38 的区域，右图包含全部温度。NMF 和 Bethe 由均匀场自洽方程计算。
+
+![Wu 自由能和相对误差](benchmarks/server-2026-12-12/wu.png)
+
+**Chen 等。** [作者数据](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/figure_data)中图 2(a) 的表列出了每轮耗时，参考自关联时间取自补充图 S7 的 L=8 行。虚线表示作者参考值，实心点表示本次已完成链的均值。当前各点的无序样本仍不足以支持算法优劣结论。两组耗时来自不同硬件与实现。
+
+![Chen 自关联时间与计算成本](benchmarks/server-2026-12-12/chen.png)
+
+[运行计划](benchmarks/server-2026-12-12/reference.csv)覆盖 23 个方法与温度组合。Metropolis 的 β 为 0.80 至 1.00，TNMCMC-1、TNMCMC-2 为 0.80 至 1.20，间隔 0.05。两种张量更新取 χ=4。原始逐点预算未能完整确认，本次每点取 12 个无序种子（17 至 28），生产链长约为参考 τ 的 100 倍，至少 10000 轮，额外预热 10%。每轮更新两个复本，记录重叠绝对值的积分自关联时间。解读前需检查 6τ 与 10τ 窗口、前后半链均值和跨无序误差。
+
+[Julia 实现](scripts/papers/engine.jl)改编自 [Fermichen99/TNMCMC](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/src)，保留[原 MIT 许可](scripts/papers/TNMCMC/LICENSE)。[张量收缩代码](scripts/papers/tensor_fixed.jl)以 Julia 数组运算替代 OMEinsum，按同一个提议分布计算原切片与候选切片的对数概率，条件概率设 10⁻¹⁴ 下限再归一化。接受判定使用完整能量差。每轮沿一个轴遍历所有单层或相邻双层窗口，轮换三轴，未加入作者 Simu.jl 的额外局域扫描。这里按论文算法独立复算，更新细节与作者程序有差异。
+
+### 在 Linux 上启动论文批量实验
+
+先完成下文的 CUDA 部署，确保系统有 Bash、flock 和 Julia 1.11.7。Julia 只使用标准库，可通过环境变量 `JULIA_BIN` 指定可执行文件的绝对路径。初始化会创建新目录、生成清单并验证小格点与断点回放。请记下输出的目录名。
+
+```bash
+bash scripts/papers/init.sh
+```
+
+把下面的目录替换为初始化输出。启动后会占用一张 CUDA GPU 和八个单线程 CPU 进程，可能持续多天。重复执行启动命令会跳过正在运行的队列，异常退出后可从本机可信断点续跑。
+
+```bash
+run=results/papers-XXXXXXXX
+bash "$run/resume.sh"
+bash "$run/status.sh"
+tail -f "$run/wu.log"
+```
+
+[汇总程序](scripts/papers/report.py)每五分钟从完成的任务生成 CSV、PNG 和 PDF。Wu 每 100 步保存检查点，Chen 保存每条链的状态、随机数状态和有符号重叠轨迹。原始数据与权重保存在本地 `results/`。如需另做课程对照，可在一个新建的运行目录中执行以下命令，独占 GPU 时计时更有可比性。
+
+```bash
+uv run --locked python -m experiments.study --device cuda --out "$run/study"
+(cd "$run" && ../../.venv/bin/python compare.py)
+```
+
+
 ## Linux 一键部署
 
 ```bash
@@ -50,7 +110,7 @@ uv run --locked python -m experiments.study --analyze-only --out results/my-stud
 
 ## 原论文复现入口
 
-以下命令从项目根目录运行，兼容 PowerShell 和 Bash。先执行 `uv sync --locked`。本机用 `--device cpu`；在 Linux x86_64 NVIDIA 服务器上同步同一份源代码、`pyproject.toml`、`uv.lock`、`.python-version`，重新执行同步命令，再用 `--device cuda`。Linux 依赖解析已检查，实际设备可用 `uv run --locked python -m unittest discover -v` 验证；此命令会在检测到 CUDA 时额外执行卷积反向传播、截断 SVD 与三轴切片更新。
+以下命令从项目根目录运行，兼容 PowerShell 和 Bash。先执行 `uv sync --locked`。本机用 `--device cpu`；在 Linux x86_64 NVIDIA 服务器上同步同一份源代码、`pyproject.toml`、`uv.lock`、`.python-version`，重新执行同步命令，再用 `--device cuda`。Linux CUDA 实测已通过，可用 `uv run --locked python -m unittest discover -v` 验证；此命令会在检测到 CUDA 时额外执行卷积反向传播、截断 SVD 与三轴切片更新。
 
 ### Wu 等的二维周期铁磁 Ising 基准
 
@@ -74,7 +134,7 @@ uv run --locked python -m experiments.reproduce_tn --device cpu --size 3 --betas
 uv run --locked python -m experiments.reproduce_tn --device cuda --size 8 --betas 0.8 0.9 1.0 --bond-dim 4 --pairs 4 --warmup 32 --sweeps 128 --disorder-seed 17 --seed 42 --out results/chen-L8-pilot
 ```
 
-同一无序样本用于两种方法和每对独立复本。记录 `bonds.npy`、有符号重叠轨迹、每自旋能量、接受率、每对复本的绝对重叠自关联时间及耗时。`tau_times_sweep_s` 是批量运行所有复本时的每轮墙钟时间乘以平均积分自关联时间；比较时固定复本数。常数轨迹的自关联时间记为 NaN。第二条命令是服务器试跑，正式复现需独立无序样本、充分预热、足以估计长相关尾的生产链，并检查窗口敏感性。当前入口覆盖图 2(a) 中的 TNMCMC-1 与局域对照，TNMCMC-2 与平行回火属于后续范围。
+同一无序样本用于两种方法和每对独立复本。记录 `bonds.npy`、有符号重叠轨迹、每自旋能量、接受率、每对复本的绝对重叠自关联时间及耗时。`tau_times_sweep_s` 是批量运行所有复本时的每轮墙钟时间乘以平均积分自关联时间；比较时固定复本数。常数轨迹的自关联时间记为 NaN。第二条命令是服务器试跑，正式复现需独立无序样本、充分预热、足以估计长相关尾的生产链，并检查窗口敏感性。此 Python 入口覆盖图 2(a) 中的 TNMCMC-1 与局域对照。双层 TNMCMC-2 见文首 Julia 批量实验，平行回火尚未实现。
 
 ### 回到课程题一的共同模型
 
