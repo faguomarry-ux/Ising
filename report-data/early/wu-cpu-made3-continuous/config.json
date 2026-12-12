@@ -1,0 +1,28 @@
+{
+  "model": "made3",
+  "size": 3,
+  "beta": 0.4,
+  "seed": 42,
+  "batch": 24,
+  "anneal": 0.998,
+  "boundary": "periodic",
+  "adam_betas": [
+    0.9,
+    0.999
+  ],
+  "lr": 0.001,
+  "clip": 1.0,
+  "source_commit": "e4a9400b17342a78cfc32e70165dd74da2bdfab1",
+  "max_step": 9,
+  "eval_samples": 96,
+  "segments": [
+    {
+      "start": 0,
+      "device": "cpu",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "torch": "2.10.0+cpu",
+      "cuda": null,
+      "gpu": null
+    }
+  ]
+}

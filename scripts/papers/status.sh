@@ -1,4 +1,5 @@
 #!/bin/bash
+# 显示任务进程、完成数和最新日志。 / Show processes, completion counts and recent log entries.
 cd -- "$(dirname -- "$0")" || exit 1
 date -Is
 for job in wu chen refresh; do

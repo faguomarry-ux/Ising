@@ -1,4 +1,6 @@
-"""Reproduce a Wu et al. Fig. 2(a) training point on a periodic square."""
+"""复现 Wu 等图 2(a) 中周期方格的一个训练点。
+Reproduce a Wu et al. Fig. 2(a) training point on a periodic square.
+"""
 import argparse
 import json
 import math

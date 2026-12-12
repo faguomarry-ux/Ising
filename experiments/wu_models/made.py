@@ -1,4 +1,4 @@
-# MADE: Masked Autoencoder for Distribution Estimation
+# 用于分布估计的掩码自编码器。 / MADE: Masked Autoencoder for Distribution Estimation
 
 import torch
 from numpy import log
@@ -25,7 +25,7 @@ class MaskedLinear(nn.Linear):
         self.mask = torch.cat([self.mask] * out_channels, dim=0)
         self.weight.data *= self.mask
 
-        # Correction to Xavier initialization
+        # 修正掩码对 Xavier 初始化的影响。 / Correction to Xavier initialization
         self.weight.data *= torch.sqrt(self.mask.numel() / self.mask.sum())
 
     def forward(self, x):
@@ -36,6 +36,7 @@ class MaskedLinear(nn.Linear):
                 ', exclusive={exclusive}'.format(**self.__dict__))
 
 
+# 待办：待稀疏张量支持稳定后，考虑减少闲置权重。
 # TODO: reduce unused weights, maybe when torch.sparse is stable
 class ChannelLinear(nn.Linear):
     def __init__(self, in_channels, out_channels, n, bias):
@@ -50,7 +51,7 @@ class ChannelLinear(nn.Linear):
         self.mask = torch.cat([self.mask] * out_channels, dim=0)
         self.weight.data *= self.mask
 
-        # Correction to Xavier initialization
+        # 修正掩码对 Xavier 初始化的影响。 / Correction to Xavier initialization
         self.weight.data *= torch.sqrt(self.mask.numel() / self.mask.sum())
 
     def forward(self, x):
@@ -61,7 +62,7 @@ class MADE(nn.Module):
     def __init__(self, **kwargs):
         super(MADE, self).__init__()
         self.L = kwargs['L']
-        self.n = self.L**2  # Number of sites
+        self.n = self.L**2  # 格点数 / Number of sites
         self.net_depth = kwargs['net_depth']
         self.net_width = kwargs['net_width']
         self.bias = kwargs['bias']
@@ -71,7 +72,7 @@ class MADE(nn.Module):
         self.epsilon = kwargs['epsilon']
 
 
-        # Force the first x_hat to be 0.5
+        # 将首位自旋取正的概率固定为 0.5。 / Force the first x_hat to be 0.5
         if self.bias and not self.z2:
             self.register_buffer('x_hat_mask', torch.ones([self.L] * 2))
             self.x_hat_mask[0, 0] = 0
@@ -124,23 +125,24 @@ class MADE(nn.Module):
         x_hat = x_hat.view(x_hat.shape[0], 1, self.L, self.L)
 
         if self.x_hat_clip:
-            # Clip value and preserve gradient
+            # 截断数值，同时保留梯度。 / Clip value and preserve gradient
             with torch.no_grad():
                 delta_x_hat = torch.clamp(x_hat, self.x_hat_clip,
                                           1 - self.x_hat_clip) - x_hat
             assert not delta_x_hat.requires_grad
             x_hat = x_hat + delta_x_hat
 
-        # Force the first x_hat to be 0.5
+        # 将首位自旋取正的概率固定为 0.5。 / Force the first x_hat to be 0.5
         if self.bias and not self.z2:
             x_hat = x_hat * self.x_hat_mask + self.x_hat_bias
 
         return x_hat
 
+    # 样本取正负一，正一表示向上（白），负一表示向下（黑）。
     # sample = +/-1, +1 = up = white, -1 = down = black
-    # x_hat = p(x_{i, j} == +1 | x_{0, 0}, ..., x_{i, j - 1})
-    # 0 < x_hat < 1
-    # x_hat will not be flipped by z2
+    # 给定前序自旋的正向概率。 / Probability of +1 given earlier spins: x_hat = P(x_ij = +1 | x_<ij).
+    # 概率取值范围。 / Probability range: 0 < x_hat < 1.
+    # 整体翻转样本时不翻转预测概率。 / x_hat will not be flipped by z2
     def sample(self, batch_size):
         sample = next(self.parameters()).new_zeros((batch_size, 1, self.L, self.L))
         for i in range(self.L):
@@ -150,7 +152,7 @@ class MADE(nn.Module):
                     x_hat[:, :, i, j]).to(sample.dtype) * 2 - 1
 
         if self.z2:
-            # Binary random int 0/1
+            # 随机生成二进制整数 0 或 1。 / Binary random int 0/1
             flip = torch.randint(
                 2, [batch_size, 1, 1, 1],
                 dtype=sample.dtype,
@@ -171,7 +173,7 @@ class MADE(nn.Module):
         log_prob = self._log_prob(sample, x_hat)
 
         if self.z2:
-            # Density estimation on inverted sample
+            # 计算整体翻转后样本的概率。 / Density estimation on inverted sample
             sample_inv = -sample
             x_hat_inv = self.forward(sample_inv)
             log_prob_inv = self._log_prob(sample_inv, x_hat_inv)

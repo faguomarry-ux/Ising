@@ -1,4 +1,6 @@
 #!/bin/bash
+# 依次训练各网络和温度点，优先从已有检查点恢复。
+# Train each model and temperature in sequence, resuming available checkpoints.
 set -eu
 d=$(cd -- "$(dirname -- "$0")" && pwd)
 cd "$d/../.."

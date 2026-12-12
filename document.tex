@@ -1,0 +1,307 @@
+% !TeX program = lualatex
+% 编译：latexmk -lualatex document.tex
+\documentclass{CLGPY}
+\ctexset{
+  section/beforeskip=7pt, section/afterskip=3pt,
+  subsection/beforeskip=5pt, subsection/afterskip=2pt,
+  subsubsection/beforeskip=4pt, subsubsection/afterskip=2pt
+}
+% 避免为对齐栏底而拉大段落及标题附近的垂直距离。
+\raggedcolumns
+
+\newcommand{\studentname}{姓名待填}
+\newcommand{\studentid}{学号待填}
+\newcommand{\affiliation}{学院／专业待填}
+\newcommand{\course}{神经网络中的统计力学}
+\juanqi{}{}
+\author[\studentname]{\studentname}
+\institute{\affiliation\qquad\studentid}
+
+% 使用文类的题名、双栏和摘要格式，页眉改为课程信息。
+\renewcommand{\syym}{\noindent\small\course\hfill 课程研读报告\par
+  \noindent\rule{\linewidth}{0.5pt}\par}
+\pagestyle{plain}
+
+
+\title[Ising 模型的采样与生成]{Ising 模型的采样效率、网络结构与联合去噪}
+\Title{Sampling, architecture and joint denoising in the Ising model}
+\begin{document}
+\maketitle
+\begin{abstract}
+本文在可枚举的 Ising 格点上研究三个问题。首先比较变分自回归网络与张量网络集体更新。在九自旋格点、逆温度 0.4 处，键维从一增至二使集体更新的能量自关联时间从 4.075 降至 0.500。其次，在相同训练时间内比较三种自回归结构，发现逆温度从 0.4 增至 0.6 时，单层与三层稠密网络的自由能精度排序发生反转。最后，把去噪写成带局域场的条件推断，在离散流匹配和反向扩散中联合生成相关性最强的一对自旋。两种方法在相同步数下的终点总变差距离均有下降，但计入收缩与选边成本后，增加独立更新步数更经济。
+\end{abstract}
+\keywords{Ising 模型；变分自由能；张量网络；离散流匹配；反向扩散}
+\begin{multicols}{2}
+\section{研究问题与文献依据}
+铁磁系统相邻自旋偏好同向。采样时，我们希望不同样本尽量独立，同时保留每个构型内部的空间相关性。本文先问两种采样器如何兼顾这两个要求，再问加深自回归网络是否值得，最后研究并行去噪时选择性保留局部相关性的收益。前两问来自课程题目，第三问把采样问题延伸到生成模型。
+\subsection{VAN 的基准与直接采样}
+Wu 等从有限系统的玻尔兹曼分布出发，用按给定顺序归一化的条件分布表示试探分布（原文式 (1)--(4)）\cite{wu}。给定一个构型，可以对各条件概率取对数求和；生成一个新构型时则依次抽取每个自旋。训练只需能量函数，评估时可将许多构型并行生成。固定网络后，不同构型独立，同一构型内的相邻自旋仍可有很强的关联。
+
+图 1 给出单层稠密、含隐藏层和掩码卷积三种结构。图 2(a) 在 $16\times16$ 周期边界铁磁方格上，将稠密与卷积 VAN 的每自旋自由能和相对误差同精确值、朴素平均场及 Bethe 近似比较。作者发现临界附近相对误差较大，两种网络的表现也更接近。图 2(b) 进一步检验三角格反铁磁体的熵；图 3 以 Hopfield 模型考察低温多峰分布；图 4 区分了 SK 模型的自由能估计与逆 Ising 耦合重建。对本文最直接的依据是图 2(a) 的同尺寸自由能基准。若研究架构，则可补充三种结构在相同训练成本下的精度比较。
+
+\subsection{TNMCMC 的更新区域与观测量}
+Chen 等将三维系统中待更新的二维切片与固定的外部自旋分开。图 1(a) 在固定层之间采样单层，图 1(b) 将相邻两层合并成复合自旋层。式 (2) 以正、反向提议概率校正整片更新。文末式 (A1)、(A2) 将切片条件概率写成部分配分函数之比，解释了精确收缩时接受率为一，以及有限键维 $\chi$ 截断后为何需要校正\cite{chen}。
+
+图 2 的对象为开边界三维 Edwards--Anderson 自旋玻璃，最近邻耦合随机取 $\pm1$。两份独立复本共享同一组耦合，其重叠为 $q=N^{-1}\sum_i s_i^{(1)}s_i^{(2)}$。图 2(a) 对 $L=8$ 比较 $|q|$ 的积分自关联时间及对应机时，基线为单自旋 Metropolis。图 2(b) 比较从全正构型首次到达零磁化的时间；图 2(c) 引入平行回火；图 2(d)--(f) 展示 $q^2$ 的相关函数。图 3 则以三态 Potts 模型的能量轨迹与双峰直方图展示跨越自由能势垒的过程。原文的加速倍数依赖模型、观测量与基线，本文另测铁磁模型的能量序列。
+
+\subsection{量子 VMC 提供的变分对照}
+Freitas 将试探波函数 $\psi_\theta$ 代入哈密顿算符的瑞利商。原文式 (1)--(4) 对实试探态给出\cite{freitas}
+\begin{align}
+ p_\theta(x)&=|\psi_\theta(x)|^2/\!\int|\psi_\theta|^2\,{\rm d}x,\\
+ E_{\rm L}(x)&=(\hat H\psi_\theta)(x)/\psi_\theta(x),\\
+ E_\theta&=\mathbb E_{p_\theta}[E_{\rm L}]\ge E_0 .
+\end{align}
+对归一化分母求导后，梯度可写成局域能与 $\nabla_\theta\log|\psi_\theta|^2$ 的协方差。式 (9)--(13) 的步骤是构造试探波函数、按模方比进行 Metropolis 采样、估计局域能与梯度，再更新网络。量子目标为基态能量；经典 VAN 的有限温自由能还含有熵项。二者均可在没有标签时用能量训练，但独立直接抽样是本文 VAN 的特性。
+
+Freitas 对 Yukawa 势与氢分子使用每轮 4096 个构型、5000 次优化迭代。在 Yukawa 算例中，图 2 同时检查能量与概率密度，图 4 在相同隐藏层宽度 64 下比较径向距离和笛卡尔坐标输入。径向输入利用了旋转对称性，更快接近文中的微扰参考值。图 5 对氢分子比较网络与传统单参数轨道试探函数。可借鉴的做法是同时检查目标值和另一项可观测量，例如用精确能量检验自由能相近的两种采样结果。量子算例的样本量、误差与能量单位均只属于该文。
+问题一将 VAN 与张量网络切片提议放到同一开边界、零外场、$J=1$ 的模型上。二维实验考察全格点提议，三维实验逐片更新，可单独观察片外自旋对条件分布的影响。这一设置允许在同一格点上枚举精确真值，也改变了上述两篇论文的基准条件。
+\section{模型与算法}
+取 $k_{\mathrm B}=1$，令 $s_i=\pm1$，相邻格点对各计一次。零外场铁磁 Ising 模型满足
+\begin{equation}
+  H(s)=-J\sum_{\langle i,j\rangle}s_i s_j,\qquad
+  p_\beta(s)=\frac{e^{-\beta H(s)}}{Z_\beta},
+\end{equation}
+其中 $J>0$，$\beta=1/T$。小系统的参考值取
+$f_{\rm ref}=-(\beta N)^{-1}\log\sum_s e^{-\beta H(s)}$。
+
+\subsection{变分自由能与直接采样}
+按固定顺序将 $q_\theta(s)$ 分解为
+$\prod_{i=1}^N q_\theta(s_i\mid s_{<i})$，即可逐个抽取自旋。记
+$A_\theta(s)=H(s)+\beta^{-1}\log q_\theta(s)$，则
+\begin{align}
+  F_\theta &= \mathbb E_{q_\theta}[A_\theta(s)],\\
+  F_\theta-F &= \beta^{-1}D_{\rm KL}(q_\theta\Vert p_\beta).
+\end{align}
+% 写清样本数、优化器和停止条件；用独立于训练的样本评估最终模型。
+\subsection{变分梯度与有限样本误差}
+以 $O_\theta=\nabla_\theta\log q_\theta$ 记对数概率梯度。对归一化条件求导得 $\mathbb E_q O_\theta=0$，从而 Wu 等的式 (5) 可写为
+\begin{equation}
+ \nabla_\theta F_\theta=\mathbb E_q[(A_\theta-b)O_\theta].
+\end{equation}
+当前实现采用单层掩码权重及可训练偏置，以同批次其余构型的均值作留一基线 $b$，用 Adam 更新。评估时固定参数重新抽样。变分上界约束总体均值 $F_\theta$，一次有限样本均值还含蒙特卡洛波动。
+\subsection{集体更新与接受率}
+固定更新区域外的自旋，由张量网络收缩产生提议 $s'$。记完整提议核为 $Q$，$\Delta H=H(s')-H(s)$，则接受率为
+\begin{equation}
+  a(s,s')=\min\!\left\{1,e^{-\beta\Delta H}
+    \frac{Q(s\mid s')}{Q(s'\mid s)}\right\}.
+\end{equation}
+令 $\sigma$ 表示片外自旋。原文用邻层形成的有效场构造切片分布，通过近似收缩计算逐自旋的条件提议。我们的机制检验枚举每行的 $2^L$ 个状态，前向收缩行转移矩阵，再反向条件抽样生成整片。为使提议偏差可控，取 $\beta'=0.8\beta$，以 $Q(u\mid\sigma)\propto\exp[-\beta'H_{\rm slice}(u;\sigma)]$ 产生提议。一次更新中 $\sigma$ 固定，正反向归一化常数相消，故
+\begin{equation}
+ \log a=\min\{0,-(\beta-\beta')\Delta H\}.
+\end{equation}
+取 $\beta'=\beta$ 即得到文末式 (A2) 的精确条件抽样极限。二维整格更新可获得独立的目标样本；三维即便每个切片均被接受，相邻整格构型仍可相关。这个稠密收缩初验用于检查符号与归一化。
+
+\subsection{有限键维的边界 MPS 提议}
+后续对照在目标逆温度上进行。固定片外自旋后，逐行收缩格点，以矩阵乘积态（MPS）表示尚未采样的行对当前行的贡献。每吸收一行，先将张量链右规范化，再以奇异值分解保留至多 $\chi$ 个奇异值。随后逐行逐自旋抽样，对两种自旋值分别收缩后归一化。为维持提议的支持集，实现对截断后所得条件权重取绝对值，将归一化后的正自旋概率限于 $[10^{-12},1-10^{-12}]$。
+
+沿相同的条件概率计算流程重放旧切片，得到 $\log q_\chi(s\mid\sigma)$，产生候选切片时同时累加 $\log q_\chi(s'\mid\sigma)$。由这两个实际提议概率按 MH 公式接受或拒绝。二维全格更新的外场固定，可以在每个温度建立一次边界张量后反复使用；三维切片的邻层随更新改变，需要依据当时的外场重新收缩。
+
+\subsection{相关性与自由能的估计}
+对能量序列取 $\tau_{\rm int}=\tfrac12+\sum_{t\ge1}\rho_H(t)$，报告截断窗口。固定 VAN 参数后，各构型独立抽取，对应理论基线 $\tau_{\rm int}=1/2$；其自由能偏差仍取决于 $q_\theta$。
+对 TNMCMC 可从 $\log Z_0=N\log 2$ 出发，以热力学积分估计
+$\log Z_\beta=N\log 2-\int_0^\beta \langle H\rangle_b\,{\rm d}b$。
+热力学积分是本课题为比较两种自由能估计而引入的步骤。MH 保证目标分布为相应更新核的不变分布；有限预热、有限链长和逆温度网格求积仍会影响结果。
+\section{实验设计与基准校验}
+先在可枚举的小格点上校验能量、概率归一化和自由能，再扩大系统。
+CPU 校验采用 $3\times3$ 方格及 $2\times2\times2$ 立方格，分别可枚举 512 和 256 个构型。二维逆温度从 0.1 至 0.5，三维从 0.1 至 0.3，间隔均为 0.1。VAN 每温度分别训练 100 和 45 步，批量 128，学习率 0.01，另抽 1024 个样本评估。切片法各用 4 条链，二维预热 32 轮、记录 128 轮，三维预热 12 轮、记录 64 轮；三维每轮沿同一轴遍历各层，轮间轮换轴向。能量自关联在首个非正相关前截断，各链分别估算后取均值。
+
+上述两组初验曾并发运行，只用于校验物理量。下面的预算实验重新计时。
+
+\subsection{温度、预算与独立重复}
+二维在 $\beta=0.1,0.2,\ldots,0.6$ 比较单层 VAN 和 $\chi=1$ 的整格 MPS 提议。基础种子为 101、1009、2027、4099，各档复用同一组种子。VAN 批量 128，每温度训练后另抽 2048 个样本。MPS 同时演化八条链，逐链计算能量自关联。三维在 $\beta=0.1,0.2,0.3,0.4$ 使用中档预算和同一组基础种子。
+\begin{center}
+\captionof{table}{各档训练与更新预算}\label{tab:protocol}
+\begin{tabular}{crrr}\toprule
+预算 & VAN 步数 & 预热轮数 & 生产轮数\\\midrule
+低 & 400 & 8 & 24\\中 & 900 & 16 & 56\\高 & 1800 & 24 & 112\\\bottomrule
+\end{tabular}
+\end{center}
+本节预算实验在 Linux 服务器的 Intel Core Ultra 7 265K 上单线程串行运行，机器同时有其他任务，一次性优化器初始化在计时前完成。各种子轮换预算执行顺序。VAN 成本为指定温度的训练和评估时间；切片法累加从零至目标逆温度各节点的预热与采样，包括缓存构建。两种方法都排除写盘、精确枚举和事后诊断。预算档由工作量定义，比较时采用实测秒数。
+
+\subsection{以完整转移矩阵校验短链}
+在九自旋格点上，逐态枚举得到长度 512 的目标向量 $p$，重放提议得到 $q_\chi$。对 $x\ne y$，独立提议 MH 的转移概率为
+\begin{equation}
+ P_{xy}=q_\chi(y)\min\!\left\{1,\frac{p(y)q_\chi(x)}{p(x)q_\chi(y)}\right\}.
+\end{equation}
+将拒绝概率放回对角线，校验行和、详细平衡及 $p^\top P=p^\top$。局域对照每次等概率选择一个自旋尝试翻转，以九次有放回尝试为一轮。设单次核为 $K$，比较时采用 $K^9$。
+
+令 $g=H-\langle H\rangle_p$。对平稳链求解有限维泊松方程，得到
+\begin{align}
+ (I-P+\mathbf1 p^\top)u &=g,\\
+ \tau_H&=\langle g,u\rangle_p/\langle g,g\rangle_p-\tfrac12 .
+\end{align}
+中心化后，$u$ 累积了各滞后阶的条件期望。这样可直接得到平稳自关联时间；对预热则另取均匀分布或全正有序构型作为初态，计算总变差距离 $d_t=\tfrac12\sum_s|(\mu_0P^t)(s)-p(s)|$。
+
+\section{问题一：采样的相关性与精度}
+\subsection{精确枚举揭示的两类误差}
+在二维 $\beta=0.4$ 处，每自旋精确自由能为 $-2.018792$。用已保存的 VAN 权重在所有构型上求和得到 $f_\theta=-2.011702$，独立样本估计则为 $-2.010278$。总偏差 $+0.008515$ 可分为变分偏差 $+0.007090$ 与本次抽样偏差 $+0.001425$。因此即使能量序列的自关联估计为 $0.500$，独立样本也会准确地反映一个仍有误差的试探分布。
+
+在同一点，把每个温度的精确枚举能量代入原梯形网格得 $-2.019702$，相对真值的求积误差为 $-0.000909$。换成切片链能量后得 $-2.007119$，增加了 $+0.012582$ 的偏移。本次总偏差主要来自链上能量估计，不能仅凭积分终点的接受率或自关联时间解释。
+
+三维 $\beta=0.3$ 处，精确值为 $-2.553893$，VAN 和切片法的绝对误差分别为 $0.037406$ 和 $0.027431$，误差次序与上述二维点相反。两处温度、训练预算和系统尺寸均有变化，无法把次序变化单独归因于维数。
+\subsection{自关联与计算成本}
+
+温度扫描见附录 A 的图~\ref{fig:first}，成本与误差见图~\ref{fig:second}。
+在 $\beta=0.4$，VAN 的理论 $\tau_H=0.500$，$\chi=1$ 的 MPS 核为 4.075，局域核为 1.162。MPS 高预算实测为 $3.76\pm1.06$，低预算仅为 $1.51\pm0.34$，24 轮轨迹低估了相关尾。$\beta=0.6$ 时低预算有两个基础种子的至少一条链能量恒定，自关联未定义。
+
+在 $\beta=0.4$，$\chi=1$ 的平稳接受率为 0.466。低秩提议漏掉的关联导致整格提议频繁被拒绝。提高到 $\chi=2$ 后，此宽度所需边界已经得到表示，接受率在浮点精度内为一，$\tau_H=0.500$。从均匀初态出发，$\chi=1$ 预热 8、16、24 轮后总变差距离依次为 0.0472、0.0118、0.00295；改从全正初态出发则为 0.229、0.0572、0.0143。接受率、自关联时间与初态效应分别衡量提议、平稳涨落与预热。
+按低、中、高预算排序，VAN 平均耗时为 0.160、0.353、0.639 秒，平均绝对误差为 $3.64\times10^{-6}$、$1.93\times10^{-7}$、$1.93\times10^{-7}$。MPS 相应为 0.176、0.394、0.636 秒，以及 0.0151、0.0171、0.00498。低档 VAN 在此格点上已经比耗时更多的三个 MPS 档位都准。这个排序只覆盖所测预算；中档 MPS 误差略高于低档，四次运行的均值仍有波动。
+
+\subsection{浮点精度与温度积分}
+VAN 的中、高档误差相同。将高档权重转为双精度，按全部构型求和，四个网络的平均变分差约为 $1.21\times10^{-14}$。用双精度各重新抽取 2048 个构型，绝对误差范围为 $1.3\times10^{-10}$ 至 $2.4\times10^{-9}$。图中的平台已受到单精度求值的限制；双精度诊断未计入图示成本。
+
+将各温度的精确能量代入梯形公式，可单独测量积分误差。到 $\beta=0.4$，步长减半后确定性误差约缩为四分之一（附录 A，表~\ref{tab:grid}）。用实测链能量代替精确能量时，还需计入额外温度节点的采样误差及耗时。
+\subsection{三维切片对照}
+三维中档在 $\beta=0.4$ 的 VAN 和 MPS 平均绝对误差分别为 $1.36\times10^{-5}$ 与 $5.66\times10^{-3}$，平均耗时 0.315 秒与 0.579 秒。MPS 接受率为 0.822，能量自关联时间 $1.08\pm0.15$；VAN 实测为 $0.54\pm0.03$。三维每次更新只覆盖一个切片，外场随邻层变化，不能照搬二维整格独立提议的结论。
+
+附录 A 图~\ref{fig:dim} 中，三维 VAN 的误差在 $\beta=0.1$ 至 $0.4$ 整体增大。对冻结权重精确求和，在 $\beta=0.4$ 的平均变分差为 $1.78\times10^{-6}$，明显高于同温度二维中档的 $4.13\times10^{-14}$。因此，三维误差除了评估波动，还能分辨出试探分布的系统偏差。
+
+三维 MPS 在该温度的有符号求积误差为 $-0.00217$，使用链上能量后，平均又增加 $+0.00784$。两个分量符号相反，部分抵消。图中先对每次的最终误差取绝对值，再在四次运行间求均值；若先平均有符号误差，抵消会掩盖单次运行需承担的不确定度。
+
+\subsection{与原论文基准的可比范围}
+
+早期短训练与原尺寸复现的参数和结果分别列在附录 F 与 D。边界条件本身就能改变自由能：在 $\beta=0.4$ 的 $3\times3$ 方格上，周期与开边界真值分别为 $-2.349016$ 与 $-2.018792$。Wu 等使用 $16\times16$ 周期方格，Chen 等研究有无序键的 $8^3$ 自旋玻璃，后者考察两个复本的绝对重叠。两项长期复现各用自己的基准，不能把它们的数值放在一起判断两种采样器的优劣。本文的比较限定在同一开边界铁磁系统上。
+
+\section{问题二：加深网络能否提高精度？}
+\subsection{相同步数和相同时间的对照}
+固定 $3\times3$ 开边界格点，取 $\beta=0.2,0.4,0.6$。沿用 Wu 等的因果掩码，比较单层稠密网络、三层稠密网络（隐藏宽度为每位 4 个通道）和三层掩码卷积网络（8 个隐藏通道，$3\times3$ 卷积核）。三者分别存储 90、2097、753 个标量参数，含掩码遮蔽的权重。均启用偏置，关闭额外的整体翻转混合。
+
+为排除问题一的抽样误差，直接用双精度对所有 512 个构型求和，以每自旋变分差为目标：
+\[
+ g_\theta=\frac{1}{9\beta}\sum_x q_\theta(x)
+     \log\frac{q_\theta(x)}{p_\beta(x)}.
+\]
+每次更新反向传播这个完整目标。三种模型均用 Adam，学习率 0.01，训练 600 步，每个温度用相同的四个种子，共 36 次训练。预热后计前向、反向与参数更新的累计墙钟时间，排除日志和诊断。另取各次运行在 100 毫秒内完成的最后一次更新，与同一步数的结果对照。
+
+\subsection{排序为什么会改变？}
+附录 B 图~\ref{fig:arch} 中，$\beta=0.4$ 时三种网络完成 600 步的平均时间依次为 0.152、0.348、3.055 秒。固定 100 毫秒时，分别能完成约 392、171、19 步，变分差依次为 $2.90\times10^{-6}$、$4.34\times10^{-5}$ 和 $5.30\times10^{-2}$。此时单层已能很好地拟合条件概率，增加层数还会减少同一时间内可做的更新。
+
+$\beta=0.6$ 时，100 毫秒下单层与三层稠密的误差分别为 $9.78\times10^{-4}$ 和 $6.24\times10^{-5}$，与附录 B 表~\ref{tab:arch} 的排序一致。降温增强了自旋相关性，隐藏层可以组合多个已知自旋的信息，这可能解释三层稠密网络的优势。但改变层数也改变了参数量，600 步还未必收敛，不能由此断定单层达到表达能力上限。卷积在这个小格点上共享局部权重，开边界处可见邻域不同，且每步开销较高。其劣势不能直接外推到大格点或 GPU。
+
+这里的训练目标已经覆盖全部状态，未划分有限的训练集和测试集。因此误差反映当前参数化和优化预算下的拟合程度，不能据此诊断样本过拟合。后续可在独立的平衡样本上训练，再用已知的精确分布检验泛化误差。
+
+\section{问题三：联合去噪能否降低生成成本？}
+\subsection{从逐位采样到并行去噪}
+VAN 依次生成自旋，后一个自旋能看到前面已经生成的值。如果改用生成模型同时更新九个自旋，即使网络准确预测了每一位，能否恢复正确的联合分布？这一问题关系到并行采样能节省多少顺序计算，又要为此付出多少精度代价。
+
+连续流匹配（Flow Matching）学习随时间变化的速度场，把简单分布输运到目标分布\cite{lipman}。Ising 自旋只有两个取值，本文采用离散流匹配\cite{gat}，用跳转概率描述构型间的概率流。另一个选择是先用随机翻转逐渐破坏自旋的有序结构，再用反向扩散恢复它。为隔离更新规则的影响，以下让两种方法经过同一族分布，并以精确枚举代替神经网络预测。
+
+\subsection{同一条概率路径，两种更新规则}
+记干净构型为 $X\sim p_\beta$，生成时间 $t$ 从 0 走到 1。给定 $X$，各位独立地按下式产生中间构型 $Y_t$：
+\[
+ P(Y_{t,i}=y_i\mid X_i=x_i)=\frac{1+t x_i y_i}{2}.
+\]
+$t=0$ 时各位为独立公平硬币，$t=1$ 时恢复 $X$。中间时刻可用概率 $t$ 复制目标位，否则保留一个独立的初始随机位。由贝叶斯公式，当 $t<1$ 时，
+\[
+ P(X=x\mid Y_t=y)\propto
+ e^{-\beta H(x)+\operatorname{arctanh}(t)\sum_i x_i y_i}.
+\]
+因此，去噪等价于求一个带局域外场的 Ising 系统的后验磁化 $m_i=\mathbb E[X_i\mid Y_t=y]$。物理逆温度 $\beta$ 在整条路径上保持不变。噪声改变的是外场强度。
+
+设下一时刻为 $u>t$，记 $a_i=y_i m_i$。在离散流匹配中，每一位在独立的均匀随机时刻切换到目标值，此后保持不变。若目标值与当前值相反，则该位尚未切换，且在本步切换的条件概率为 $(u-t)/(1-t)$。故该位的翻转概率为
+\[
+ r_i^{\rm FM}=\frac{u-t}{1-t}\frac{1-a_i}{2}.
+\]
+在扩散中，从较干净的 $Y_u$ 向 $Y_t$ 加噪，每位以 $(1-t/u)/2$ 的概率翻转。两段二元信道的相关系数相乘为 $u(t/u)=t$，所以仍得到上述边缘分布。给定 $X_i=x_i$ 和 $Y_{t,i}=y_i$，反向翻转概率为
+$(1-t/u)(1-u x_i y_i)/[2(1+t x_i y_i)]$。对目标位的后验取平均，得到
+\[
+ r_i^{\rm diff}=\frac{1-t/u}{2}
+ \frac{1+ut-(u+t)a_i}{1-t^2}.
+\]
+在精确路径分布下，$\mathbb E[a_i]=t$。对 $K$ 个等长区间求和，每位的期望翻转次数分别为 $1/2$ 和 $\frac12\sum_{j=1}^K 1/j$。例如 $K=64$ 时分别约为 0.50 和 2.37。扩散允许同一位反复翻转。这个计数描述路径上的运动量，不能直接换算为网络调用次数或耗时。
+
+\subsection{精确的单点预测为何仍会出错}
+实际并行生成时，给定当前构型 $y$，按各位的 $r_i$ 独立掷硬币。这个乘积近似舍去了同一步内各位的条件相关性。最明显的例子是从 $t=0$ 一步走到 $u=1$。零外场下正负自旋对称，每位预测为正的概率恰好都是 $1/2$。独立抽取便得到均匀分布，每条边的平均能量为零，而铁磁平衡态偏好相邻自旋同向。
+
+固定正文的 $3\times3$ 开边界格点和 $\beta=0.4$。从均匀分布出发，逐步乘以 $512\times512$ 的并行转移矩阵，得到终点分布 $q_K$。附录 C 表~\ref{tab:flow} 报告总变差距离 $D=\frac12\sum_x|q_K(x)-p_\beta(x)|$ 和每自旋能量绝对误差 $\Delta e$。全过程没有训练误差或有限抽样波动。
+步数增加后，每次更新可以利用上一步形成的邻域信息，两种方法的误差都明显下降。作为校验，直接用贝叶斯公式构造保留全部相关性的反向扩散核，每一步都能恢复指定的下一时刻分布。由此可见，表中的误差来自逐位独立化。该格点上两种方法的差距远小于改变步数带来的差距，尚不足以推断哪类生成模型普遍更快或更准。
+
+\subsection{用同一个网络学习两种生成规则}
+为区分并行更新误差与去噪器误差，对每个种子训练一个共享的后验预测网络。输入为九个含噪自旋与时间 $t$，两个隐藏层各含 64 个 SiLU 单元，输出经双曲正切限制在 $[-1,1]$。从枚举得到的平衡分布独立抽取 $X$，令 $t$ 在 $[0,1]$ 均匀分布，按上述信道加噪。用 Adam（学习率 0.003、批量 512）更新 3000 次，最小化
+\[
+ \mathcal L(\theta)=\mathbb E\sum_i
+    \bigl(\hat m_{\theta,i}(Y_t,t)-X_i\bigr)^2.
+\]
+平方损失的条件最优解为后验均值。推理时取网络在 $y$ 和 $-y$ 上输出之差的一半以满足翻转对称性，再把相同预测代入两种翻转公式。训练依赖精确平衡样本，这项实验用于分离误差来源，大系统还需解决训练数据如何获得的问题。
+
+\subsection{张量收缩与二位联合更新}
+张量网络用于离散扩散已有先例\cite{causer}。本文关心的是有限时间内应优先恢复哪些条件依赖。沿用 Chen 等按行收缩的思路，将一行的八种取值作为状态，用 $8\times8$ 的行转移矩阵从上下两侧收缩。这里保留全部行状态，不做键维截断。由此得到后验均值和 12 条最近邻边的协方差 $C_{ij}=\operatorname{Cov}(X_i,X_j\mid Y_t=y)$，并逐项与枚举核对。
+
+设下一步自旋 $Z_i$ 的条件均值为 $\mathbb E[Z_i\mid X,y]=a y_i+bX_i$。由前述公式，流匹配的 $b=(u-t)/(1-t)$，反向扩散的 $b=(1-t/u)(u+t)/(1-t^2)$。给定当前构型和目标构型时各位独立，故所选边的下一步协方差为 $b^2 C_{ij}$。若 $p_i^+$ 为该位下一步取正的概率，则
+\[
+ P(Z_i=Z_j=1\mid y)=p_i^+p_j^++b^2 C_{ij}/4.
+\]
+余下三个概率由边缘和归一化唯一确定。比较三种更新：全部独立、均匀随机选一条边联合更新、选择 $|C_{ij}|$ 最大的一条边联合更新。绝对值保留 12 位小数后若并列，按先水平后竖直的行优先顺序取首条边。未选中的七位独立抽取。随机选边的终点分布对 12 种选择精确平均。
+
+\subsection{步数相同与用时相近的结论}
+附录 C 图~\ref{fig:joint} 中，16 步流匹配的总变差距离从独立更新的 0.03715 降至随机选边的 0.03431 和最大协方差选边的 0.03029。反向扩散的三项结果为 0.03972、0.03670、0.03256。强相关边的联合更新能恢复更多局部依赖，但物理量未必同步改善。流匹配的每自旋能量误差从 0.03612 降到 0.03123，而每自旋绝对磁化均值的误差从 0.01415 略升到 0.01423。
+
+附录 C 表~\ref{tab:cost3} 和表~\ref{tab:costdiff} 记录从噪声生成 512 个样本的时间，包括行收缩、选边与抽样，排除精确分布评估。四次运行取中位数。随机选边与最大协方差选边共用全边收缩实现，均计算所有边的二位边缘。若预算为 17 毫秒，两种生成方法均能完成 64 步独立更新，距离都小于 0.01。相比之下，16 步强相关边更新的距离都超过 0.03。该实现中，计算全部边的联合后验抵消了减少步数的收益。
+
+使用学习到的单点后验后，流匹配从 16 步增至 64 步，距离仅由 0.07494 降至 0.07349；反向扩散由 0.07707 降至 0.07395。64 步的跨种子标准差分别为 0.01286 和 0.01290。两者相差远小于种子波动，继续增加步数也无法消除当前网络的预测偏差。下一步可让网络同时预测边相关性，检查节省的收缩时间能否抵偿预测误差。
+
+\section{结论与局限}
+在九自旋与八自旋铁磁格点上，固定 VAN 的独立抽样得到更短的能量自关联时间，并在 $\beta=0.4$ 的所测预算内得到更准的自由能。二维精确核显示，$\chi=1$ 的集体更新在该温度慢于局域更新，$\chi=2$ 则达到独立采样极限。VAN 的精度受试探分布与浮点求值影响，切片法还受预热、有限链与积分网格影响。临界慢化的尺寸标度仍需更大格点及相应的平衡性检查。
+
+问题二表明，网络结构的收益与温度有关，隐藏层只在所测最低温度上超过单层。生成实验则表明，在不同构型之间追求独立与在同一构型内保留相关性可以同时成立。恢复一条边的联合分布能降低固定步数的误差，但按本次实测成本，优先增加独立去噪步数更合算。上述判断受格点尺寸、实现和硬件限制。
+\begin{thebibliography}{3}
+\bibitem{wu} Wu D, Wang L, Zhang P. Solving statistical mechanics using
+  variational autoregressive networks. Phys. Rev. Lett., 2019, 122: 080602.
+\bibitem{chen} Chen T, Liu J, Deng Y, Zhang P. Tensor-network Markov-chain
+  Monte Carlo: Efficient sampling of three-dimensional spin glasses.
+  Phys. Rev. Lett., 2026, 137: 117101.
+\bibitem{freitas} Freitas W. Introduction to the neural network-based
+  variational Monte Carlo method. Am. J. Phys., 2026, 94: 922--930.
+\bibitem{lipman} Lipman Y, Chen R T Q, Ben-Hamu H, et al. Flow matching for generative modeling. ICLR, 2023.
+\bibitem{gat} Gat I, Remez T, Shaul N, et al. Discrete flow matching. arXiv:2407.15595, 2024.
+\bibitem{causer} Causer L, Rotskoff G M, Garrahan J P. Discrete generative diffusion models without stochastic differential equations: a tensor network approach. arXiv:2407.11133, 2024.
+\end{thebibliography}
+\end{multicols}
+
+% 与 main.tex 一致，英文信息置于双栏正文之后。
+\medskip
+\Author{Author name}
+\Institute{Affiliation}
+\Maketitle
+
+\begin{enabstract}
+On small open Ising lattices we compare autoregressive and tensor-network sampling, then isolate the effects of architecture and denoising. Increasing the bond dimension from one to two reduces the exact energy autocorrelation time from 4.075 to 0.500 at inverse temperature 0.4. At a fixed training time, a three-layer dense model outperforms a single layer at inverse temperature 0.6 but not at 0.4. For discrete flow matching and reverse diffusion, updating a correlated pair reduces total variation at fixed step count. At comparable cost, more independent updates yield lower error.
+\end{enabstract}
+\enkeywords{Ising model, variational sampling, discrete flow matching, diffusion}
+
+\clearpage
+\input{report-data/appendix.tex}
+\begin{codepage}[附录 G\quad 代码与复现说明]
+\label{app:G}
+\subsection*{运行环境与种子}
+Linux x86\_64，Intel Core Ultra 7 265K，Python 3.12.14，PyTorch 2.10.0，NumPy 2.5.5。三个问题的主要数据均使用单线程 CPU。种子为 101、1009、2027、4099。问题一第 $i$ 个温度（从零起算）用 $s+2i$ 和 $s+2i+1$；问题二和三直接用 $s$。精确枚举无需种子。服务器同时运行其他实验，耗时只作本机对照。
+\subsection*{从项目根目录执行}
+\begin{sourcecode}
+uv sync --locked
+uv run --locked python -m unittest discover -v
+bash scripts/three_questions.sh
+\end{sourcecode}
+脚本新建结果目录。早期校验与原论文复现另行运行。
+\subsection*{问题一：变分梯度与切片接受判定}
+
+  \CodeInput[language=python,firstline=37,lastline=44]{experiments/van.py}
+  \CodeInput[language=python,firstline=115,lastline=122]{experiments/boundary_mps.py}
+
+
+\subsection*{问题二：精确求和与参数更新}
+
+\CodeInput[language=python,firstline=39,lastline=45]{experiments/architecture_study.py}
+\end{codepage}
+\begin{codepage}[附录 G\quad 去噪与实验数据索引]
+\subsection*{问题三：两种生成规则}
+在下列代码中，$t$ 为当前时刻，$u$ 为下一时刻。返回值为正文条件均值中的系数 $a,b$。
+\CodeInput[language=python,firstline=53,lastline=60]{experiments/denoise_study.py}
+\subsection*{问题三：双自旋条件抽样}
+先抽取第一位，用其符号及后验协方差修正第二位为正的条件概率。其余位置仍从各自的边缘分布抽样。计时代码直接生成样本，误差评估另用全状态转移矩阵。
+\CodeInput[language=python,firstline=17,lastline=33]{experiments/denoise_timing.py}
+\subsection*{数据索引}
+主实验目录为 \texttt{benchmarks/three-questions/}。问题一的 \texttt{study/per-run.csv} 记录各次能量、自由能、时间和误差分量。问题二的 \texttt{architecture/curves.csv} 含 36 次训练从第 0 步到第 600 步的 21636 行。问题三的 \texttt{paths/paths.csv} 含 84 条误差记录，\texttt{paths/timings.csv} 含 240 次计时。表中数值按显示精度舍入，统计计算使用原始数值。
+
+附录 D 的阶段结果与附录 F 的初验数据分别存放在 \texttt{report-data/long/} 和 \texttt{report-data/early/}。附录 E 使用 \texttt{benchmarks/} 下的早期基准。代码节选由源文件直接排印，完整实现与双语注释见随附的 \texttt{experiments/} 和 \texttt{scripts/}。
+\end{codepage}
+\end{document}

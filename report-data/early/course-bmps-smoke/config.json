@@ -1,0 +1,32 @@
+{
+  "method": "both",
+  "device": "cpu",
+  "dim": 2,
+  "size": 3,
+  "betas": [
+    0.4
+  ],
+  "steps": 3,
+  "batch": 128,
+  "lr": 0.01,
+  "samples": 12,
+  "chains": 4,
+  "warmup": 3,
+  "sweeps": 8,
+  "proposal_scale": null,
+  "bond_dim": 2,
+  "seed": 42,
+  "threads": 1,
+  "out": "results\\course-bmps-smoke",
+  "python": "3.12.14",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "torch": "2.10.0+cpu",
+  "numpy": "2.5.5",
+  "cuda_runtime": null,
+  "device_used": "cpu",
+  "gpu": null,
+  "boundary": "open",
+  "coupling": 1.0,
+  "energy_units": "per spin",
+  "sites": 9
+}

@@ -1,4 +1,6 @@
-"""Deterministic checks against finite sums, plus a seeded sampling check."""
+"""用有限求和进行确定性核对，并以固定种子检验抽样。
+Deterministic checks against finite sums, plus a seeded sampling check.
+"""
 import math
 import unittest
 

@@ -1,4 +1,6 @@
-"""Small-width collective proposals via log-space row transfer matrices."""
+"""对较窄的格点，用对数域行转移矩阵构造集体提议。
+Small-width collective proposals via log-space row transfer matrices.
+"""
 import torch
 
 from .ising import configurations
@@ -13,6 +15,7 @@ class SliceSampler:
         self.vertical = self.rows @ self.rows.T
 
     def messages(self, field, proposal_beta):
+        # 场项为切片外紧邻的固定自旋之和。
         # field is the sum of the fixed neighbours just outside the plane.
         onsite = proposal_beta * (field.double() @ self.rows.T + self.horizontal)
         transfer = proposal_beta * self.vertical
@@ -43,6 +46,7 @@ class SliceSampler:
         proposal_beta = proposal_scale * beta
         candidate = self.propose(field, proposal_beta)
         delta = self.plane_energy(candidate, field) - self.plane_energy(plane, field)
+        # 固定边界对应的归一化因子在新旧提议概率比中抵消。
         # The fixed-boundary normalizer cancels from q(old)/q(new).
         log_ratio = -(beta - proposal_beta) * delta.double()
         accept = torch.rand_like(log_ratio).log() < log_ratio
@@ -50,8 +54,9 @@ class SliceSampler:
         return accept
 
     def sweep(self, grid, beta, scale, sweep_index):
-        if grid.ndim == 3:  # In 2D the update covers the entire lattice.
+        if grid.ndim == 3:  # 二维更新覆盖整个格点系统。 / In 2D the update covers the entire lattice.
             return self.update(grid, torch.zeros_like(grid), beta, scale).float()
+        # 三维每轮沿一个轴遍历所有切片，并在轮次之间轮换轴向。
         # In 3D one sweep visits every plane along one axis; rotate axes by sweep.
         planes = grid.movedim(1 + sweep_index % 3, 1)
         accepted = grid.new_zeros(len(grid))

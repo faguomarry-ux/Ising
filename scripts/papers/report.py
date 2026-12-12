@@ -1,3 +1,5 @@
+# 汇总已完成的训练点和采样链，与参考数据分开绘制。
+# Plot completed runs and chains separately from reference data.
 from pathlib import Path
 import csv,json,sys,math,datetime
 import numpy as np

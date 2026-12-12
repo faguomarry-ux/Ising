@@ -1,0 +1,33 @@
+{
+  "method": "both",
+  "device": "cpu",
+  "dim": 3,
+  "size": 2,
+  "betas": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "steps": 45,
+  "batch": 128,
+  "lr": 0.01,
+  "samples": 1024,
+  "chains": 4,
+  "warmup": 12,
+  "sweeps": 64,
+  "proposal_scale": 0.8,
+  "seed": 42,
+  "threads": 1,
+  "out": "results\\cpu-3d-smoke",
+  "python": "3.12.14",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "torch": "2.10.0+cpu",
+  "numpy": "2.5.5",
+  "cuda_runtime": null,
+  "device_used": "cpu",
+  "gpu": null,
+  "boundary": "open",
+  "coupling": 1.0,
+  "energy_units": "per spin",
+  "sites": 8
+}

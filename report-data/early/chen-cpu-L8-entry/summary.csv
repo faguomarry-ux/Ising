@@ -1,0 +1,3 @@
+method,beta,seed,mean_abs_q,e_per_spin,accept,tau_abs_q,warmup_s,sweep_s,tau_times_sweep_s
+metropolis,0.9,42,0.05078125,-1.1298828,0.26708984375,nan,0.04289260000223294,0.03931704999922658,nan
+tnmcmc1,0.9,43,0.00390625,-1.3876953,1.0,nan,0.4393105000053765,0.4124569999985397,nan

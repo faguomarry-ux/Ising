@@ -1,4 +1,6 @@
-"""Run a temperature scan. See README.md for the CPU and CUDA commands."""
+"""执行温度扫描。CPU 和 CUDA 命令见 README.md。
+Run a temperature scan. See README.md for the CPU and CUDA commands.
+"""
 import argparse
 import csv
 import json
@@ -62,7 +64,9 @@ def timer(device):
 
 
 def tau_int(series):
-    """Positive-lag window ending before the first nonpositive autocorrelation."""
+    """从正滞后开始累加，在自相关首次非正前截断。
+    Positive-lag window ending before the first nonpositive autocorrelation.
+    """
     x = np.asarray(series, dtype=float)
     x = x - x.mean()
     if not x.any():
@@ -125,6 +129,7 @@ def run_tn(a, shape, beta, device, prefix):
     finished = timer(device)
     taus = np.array([tau_int(chain) for chain in traces])
     np.savez_compressed(prefix.with_suffix(".npz"), energy=traces, tau_by_chain=taus)
+    # 冻结链的自关联时间无定义，保留这一诊断信息。
     # A frozen chain has undefined tau; keep that diagnostic visible.
     return dict(method="tn", e=float(traces.mean()), tau=float(taus.mean()), accept=accept,
                 setup_s=warmed-start, sampling_s=finished-warmed, total_s=finished-start)
@@ -146,6 +151,7 @@ def main(argv=None):
                     boundary="open", coupling=1.0, energy_units="per spin", sites=shape.numel())
     (out / "config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     reference = exact_reference(shape, a.betas)
+    # 当 β=0 时，自旋独立且均匀分布，每自旋平均能量严格为零。
     # At beta=0 the independent uniform spins give <H>/N=0 exactly.
     prev_beta = prev_e = integral = path_time = 0.0
     fields = ["method", "beta", "T", "seed_used", "e", "e_ref", "f", "f_ref", "abs_f_error",

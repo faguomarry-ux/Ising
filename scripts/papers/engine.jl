@@ -1,3 +1,5 @@
+# 用完整能量差校正单层或双层条件提议。
+# Correct one- or two-layer proposals using the full energy difference.
 using Random, LinearAlgebra, Serialization
 include("TNMCMC/src/Para.jl")
 include("TNMCMC/src/Spin.jl")

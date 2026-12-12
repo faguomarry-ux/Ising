@@ -1,3 +1,5 @@
+# 从公开数据估算链长，并分配八个进程的工作量。
+# Estimate chain lengths from published data and balance eight workers.
 from pathlib import Path
 import csv
 d=Path('chen');d.mkdir(exist_ok=True)

@@ -1,3 +1,5 @@
+# 检查断点回放和给定构型的提议概率。
+# Check checkpoint replay and the proposal probability of a fixed configuration.
 include("engine.jl")
 function verify(z)
  p,sp,g=init(8,.8,z,17)

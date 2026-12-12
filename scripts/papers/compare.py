@@ -1,3 +1,5 @@
+# 核对两次预算实验的配置、精确参考值与统计结果。
+# Compare settings, exact references and statistics across budget studies.
 import csv,json,math
 from pathlib import Path
 a,b=Path('../../benchmarks/budget-study-v1'),Path('study')

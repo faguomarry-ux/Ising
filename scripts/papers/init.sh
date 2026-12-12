@@ -1,4 +1,5 @@
 #!/bin/bash
+# 准备独立的运行目录，调用 resume.sh 后才开始训练。
 # Prepare a private run directory. No training starts until resume.sh.
 set -eu
 src=$(cd -- "$(dirname -- "$0")" && pwd)

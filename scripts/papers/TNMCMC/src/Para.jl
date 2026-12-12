@@ -36,10 +36,10 @@ struct Parament
     FieldTensor::Array{Any, 1}
     BondTensor::Array{Any, 1}
 
-    # Constructor for Parament
+    # 构造模拟参数对象 Parament。 / Constructor for Parament
     function Parament(judge, Beta, P, L, Lz, zchunk, ychunk, xchunk, Dimension, chi, Ndisorder, Nsample, Ntherm, Nstep, Nreplic, seed, verbose)
         Vol = L^Dimension
-        # Ntherm = div(round(Int, Nsample), 5)
+        # 备选预热轮数，当前未启用。 / Alternative warm-up length, disabled. Ntherm = div(round(Int, Nsample), 5)
         Nblck = Ndisorder
         nnb = Dimension * 2
         T = 1.0 / Beta

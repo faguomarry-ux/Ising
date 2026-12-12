@@ -1,4 +1,6 @@
 #!/bin/bash
+# 并行运行八份采样清单，分别记录日志和退出码。
+# Run eight sampling lists in parallel with separate logs and exit codes.
 set -eu
 cd -- "$(dirname -- "$0")" || exit 1
 exec 9>chen.lock

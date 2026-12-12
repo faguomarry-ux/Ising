@@ -1,3 +1,5 @@
+# 核对论文复现中的配分函数、能量和采样步骤。
+# Check partition functions, energies and sampling steps in the paper reproductions.
 import math
 import unittest
 

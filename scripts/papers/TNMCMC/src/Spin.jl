@@ -1,3 +1,4 @@
+# 构造自旋格点及开边界的随机键。 / Construct the spin lattice and random bonds with free boundaries.
 
 mutable struct Spin
     Dx::Vector{Int}

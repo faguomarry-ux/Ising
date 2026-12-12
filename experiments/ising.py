@@ -1,4 +1,6 @@
-"""Zero-field ferromagnet with J=1 and open boundaries in every direction."""
+"""零外场铁磁模型，耦合 J=1，各方向均为开边界。
+Zero-field ferromagnet with J=1 and open boundaries in every direction.
+"""
 import torch
 
 
@@ -19,7 +21,9 @@ def energy(spins, shape, boundary="open"):
 
 
 def exact_reference(shape, betas, boundary="open"):
-    """Enumerate once on CPU in chunks. Limit reference work to small systems."""
+    """在 CPU 上分块枚举一次，仅对小系统计算精确参考值。
+    Enumerate once on CPU in chunks. Limit reference work to small systems.
+    """
     sites = shape.numel()
     if sites > 16:
         return {}
@@ -40,7 +44,9 @@ def exact_reference(shape, betas, boundary="open"):
 
 
 def torus_free_energy(size, beta):
-    """Finite periodic square lattice, four Kaufman sectors, per spin, J=1."""
+    """用 Kaufman 的四个扇区计算有限周期方格的每自旋自由能，取 J=1。
+    Finite periodic square lattice, four Kaufman sectors, per spin, J=1.
+    """
     import mpmath as mp
     with mp.workdps(60):
         k = mp.mpf(str(beta))

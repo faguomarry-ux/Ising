@@ -1,8 +1,8 @@
-"""Conditional Ising-plane proposals using boundary MPS and single-layer TNMCMC.
-
-Core axes are (chain, left bond, physical spin, right bond). All contractions
-stay on the input device. Each local rescaling is independent of spin value.
-"""
+"""使用边界 MPS 和单层 TNMCMC 构造 Ising 切片的条件提议。
+Conditional Ising-plane proposals using boundary MPS and single-layer TNMCMC.
+张量轴依次为链、左键、物理自旋、右键。收缩在输入设备上完成，局部缩放因子与自旋取值无关。
+Axes: chain, left bond, physical spin, right bond. Contract on the input device.
+Each local rescaling is independent of the spin value."""
 import torch
 
 
@@ -12,7 +12,7 @@ def rescale(t):
 
 
 def compress(cores, chi):
-    # Right canonicalization makes the subsequent SVD a Schmidt truncation.
+    # 先做右规范化，使后续 SVD 对应施密特截断。 / Right canonicalization makes the subsequent SVD a Schmidt truncation.
     for i in range(len(cores)-1, 0, -1):
         a = cores[i]
         batch, left, _, right = a.shape
@@ -24,7 +24,7 @@ def compress(cores, chi):
         batch, left, _, right = a.shape
         mat = a.reshape(batch, 2*left, right)
         if min(2*left, right) > chi:
-            # CUDA's QR-based SVD driver is also accurate for near-degenerate factors.
+            # CUDA 的 QR 型 SVD 算法对近简并情形也能保持精度。 / CUDA's QR-based SVD driver is also accurate for near-degenerate factors.
             kwargs = {"driver": "gesvd"} if mat.is_cuda else {}
             u, s, vh = torch.linalg.svd(mat, full_matrices=False, **kwargs)
             q = u[:, :, :chi]
@@ -39,7 +39,7 @@ def compress(cores, chi):
 
 class PlaneProposal:
     def __init__(self, field, horizontal, vertical, beta, chi):
-        # Couplings at positive-direction bonds, including unused last row/column.
+        # 存储正方向上的键耦合，末行或末列的无效位置也保留。 / Couplings at positive-direction bonds, including unused last row/column.
         self.signs = field.new_tensor([-1, 1], dtype=torch.float64)
         self.vertical = vertical.double()*beta
         self.beta = beta
@@ -65,7 +65,7 @@ class PlaneProposal:
             self.rows[row] = compress(cores, chi)
 
     def visit(self, fixed=None):
-        """Draw or replay exactly the same sequence of normalized conditionals."""
+        """用相同的归一化条件概率序列抽样或重放给定构型。 / Draw or replay exactly the same sequence of normalized conditionals."""
         batch = self.rows[0][0].size(0)
         logq = self.signs.new_zeros(batch)
         indices = torch.arange(batch, device=logq.device)
@@ -85,7 +85,7 @@ class PlaneProposal:
             spins = []
             for col, a in enumerate(weighted):
                 weights = torch.einsum("bl,blsr,br->bs", left, a, right[col+1]).abs()
-                # Keep both spins in the support even after severe truncation.
+                # 即使截断很强，也要让两种自旋取值都有正概率。 / Keep both spins in the support even after severe truncation.
                 norm = weights.sum(1)
                 p = torch.where(norm > 0, weights[:, 1]/norm, 0.5).clamp(1e-12, 1-1e-12)
                 up = torch.rand_like(p) < p if fixed is None else fixed[:, row, col] > 0
@@ -122,7 +122,7 @@ class BoundarySampler:
         return accept.float()
 
     def fixed_plane_sweep(self, grid, beta):
-        """In 2D the exterior field is fixed, so every sweep uses the same MPS."""
+        """二维格点的外场固定，每轮可复用同一组 MPS。 / In 2D the exterior field is fixed, so every sweep uses the same MPS."""
         field = torch.zeros_like(grid)
         h, v = self.bonds[1], self.bonds[0]
         proposal = PlaneProposal(field, h, v, beta, self.chi)

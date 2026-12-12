@@ -1,4 +1,6 @@
-"""Generate the two report figures from one or more compatible scans."""
+"""用一组或多组参数相容的温度扫描结果生成报告中的两幅图。
+Generate the two report figures from one or more compatible scans.
+"""
 import argparse
 import csv
 import json

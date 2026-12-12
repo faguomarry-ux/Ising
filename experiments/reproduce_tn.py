@@ -1,4 +1,6 @@
-"""Chen et al. Fig. 2(a) observables for the open 3D Edwards-Anderson model."""
+"""在三维开边界 Edwards–Anderson 模型上计算 Chen 等图 2(a) 的观测量。
+Chen et al. Fig. 2(a) observables for the open 3D Edwards-Anderson model.
+"""
 import argparse
 import csv
 import json
@@ -14,6 +16,7 @@ from .run import tau_int, timer
 
 
 def make_bonds(size, seed, device):
+    # 在 CPU 上生成无序样本，确保跨设备传输时每条键保持一致。
     # Generate on CPU so transferring a disorder realization preserves every bond.
     generator = torch.Generator().manual_seed(seed)
     bonds = torch.randint(2, (3, size, size, size), generator=generator).float()*2-1

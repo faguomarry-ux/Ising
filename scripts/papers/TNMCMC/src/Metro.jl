@@ -1,3 +1,4 @@
+# 按格点顺序更新两个复本并计算能量。 / Sweep both replicas in site order and evaluate their energies.
 function Metropolis(pa::Parament, sp::Spin, spin::Array{Int, 4}, Beta::Float64)
     for i in 1:2
         for z in 1:pa.Lz, y in 1:pa.L, x in 1:pa.L

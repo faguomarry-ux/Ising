@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# 在 Linux x86_64 上按锁文件部署，并试跑两条实验路径。
 # Deploy the locked project and exercise both experiment paths on Linux x86_64.
 set -euo pipefail
 usage() { printf '%s\n' 'Usage: bash scripts/deploy.sh [auto|cpu|cuda]' 'Installs the project locally, runs tests, and writes disposable smoke results under results/deploy-smoke/.'; }

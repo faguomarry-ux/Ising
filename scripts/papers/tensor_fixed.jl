@@ -1,5 +1,5 @@
-# Adapted from Fermichen99/TNMCMC src/Tensor.jl (MIT, see TNMCMC/LICENSE).
-# Changes: explicit contractions, forced-state log q, probability floor.
+# 改编自 Fermichen99/TNMCMC 的 src/Tensor.jl，MIT 许可见 TNMCMC/LICENSE。 / Adapted from Fermichen99/TNMCMC src/Tensor.jl (MIT, see TNMCMC/LICENSE).
+# 改动包括显式张量收缩、指定构型的对数提议概率和概率下限。 / Changes: explicit contractions, forced-state log q, probability floor.
 using LinearAlgebra
 using Base.Threads
 using Random
@@ -8,7 +8,7 @@ export InitTensor, TNMH
 
 
 struct MpsState
-    Tensor::Array{Any}  # Allow for different array types
+    Tensor::Array{Any}  # 允许不同类型的数组。 / Allow for different array types
     lnZ::Array{Float64, 1}
 end
 
@@ -44,10 +44,10 @@ export Tensor
 function get_spin_config_from_index(d_idx::Int, num_spins::Int)::Vector{Int}
     spins_vector = Vector{Int}(undef, num_spins)
     for k in 1:num_spins
-        # (d_idx >> (k-1)) & 1 extracts the (k-1)-th bit (0-indexed)
+        # 从高位到低位解码第 k 个自旋。 / Decode spin k from the most significant bit down.
         spins_vector[k] = ((d_idx >> (num_spins-k)) & 1) == 0 ? 1 : -1
     end
-    return spins_vector # spins_vector[1] is s_1, ..., spins_vector[num_spins] is s_N
+    return spins_vector # 数组按自旋编号从 1 到 N 排列。 / spins_vector[1] is s_1, ..., spins_vector[num_spins] is s_N
 end
 
 
@@ -85,7 +85,7 @@ const SUPERSPIN_BOND_CACHE_THR =
       [Dict{Tuple{Int8,Vararg{Int8}}, Matrix{Float64}}()
        for _ in 1:NTHR]
 
-# ② 简单的线程安全 get!(…) 封装
+# 按线程缓存，缺失时构造新值。 / Cache per thread and build missing entries on demand.
 @inline function _tl_get!(builder::Function, cache::Dict, key)
     if haskey(cache, key)
         return cache[key]
@@ -111,7 +111,7 @@ const _EMPTY_F64 = Vector{Float64}()
         β      = pa.Beta
         zchunk = pa.zchunk
         D      = 1 << zchunk
-        S = te.spin_in_chunk                # D × zchunk
+        S = te.spin_in_chunk                # 超自旋状态表的形状。 / Superspin table shape: D × zchunk
 
         E = β .* (Float64(h0_sign).*S[:,1] .+
                   Float64(h1_sign).*S[:,zchunk])
@@ -133,7 +133,7 @@ end
 
 
 ###############################################################################
-# --- superspin bond  ---------------------------------------------------------
+# 超自旋之间的键 / Superspin bonds
 ###############################################################################
 @inline function _superspin_bond_cached(pa::Parament, sp::Spin,
                                         zin::Int, lay::Int, lax::Int,
@@ -292,8 +292,8 @@ end
 function Out_superspin_Field(ju::Array{Int,1},pa::Parament)
     field_dim = length(ju)
     if pa.zchunk == 0
-        return Matrix{Float64}(I, 1, 1) # Should not happen if zchunk >= 1
-    elseif field_dim == 1 # No Kronecker product needed, just get the 2x2 matrix
+        return Matrix{Float64}(I, 1, 1) # 当切片厚度至少为 1 时，不应进入此分支。 / Should not happen if zchunk >= 1
+    elseif field_dim == 1 # 单层只需取对应的场权重向量，无需克罗内克积。 / Use the field vector directly for one layer, without a Kronecker product.
         return ju[1] == 1 ? pa.field :  ju[1] == -1 ? pa.Antifield : ones(2)
     end
 
@@ -321,7 +321,7 @@ end
 
 function GetlnZ(te::Tensor, J::Array{Int,1})
     lnZ = zeros(Float64, 1<<te.zlen)
-    for d_idx_zero_based in 0:(1<<te.zlen-1) # Iterate through all D states of the superspin
+    for d_idx_zero_based in 0:(1<<te.zlen-1) # 遍历超自旋的全部 D 种状态。 / Iterate through all D states of the superspin
         lnZ[d_idx_zero_based+1] = sum(te.spin_in_chunk[d_idx_zero_based+1, :] .* J)
     end
     return lnZ
@@ -347,20 +347,20 @@ function ChangeVerticalTensorsLe(x::Int,y::Int,s::Int,pa::Parament,te::Tensor)
 end
 
 """
-TNMH(pa::Parament, sp::Spin, te::Tensor)
+    TNMH_oe(pa, sp, te, spin, zin, yin, xin, forced=false)
 
-This function performs the TNMH algorithm for a 2D RBIM system.
+逐行采样指定切片，或在 forced=true 时重放已有自旋。此函数不执行接受判定。
+Sample a slice row by row or replay its spins when forced=true. Acceptance is handled by the caller.
 
-# Arguments
-- `pa::Parament`: The parameters of the RBIM system.
-- `sp::Spin`: The spin configuration of the RBIM system.
-- `te::Tensor`: The tensor representation of the RBIM system.
+参数 / Arguments
+- pa, sp, te：模拟参数、格点键和边界张量。 / Simulation parameters, lattice bonds and boundary tensors.
+- spin：原地写入的自旋构型。 / Spin configuration updated in place.
+- zin, yin, xin：切片的起始坐标。 / Starting coordinates of the slice.
 
-# Returns
-- `spin`: The updated spin configuration after the TNMH algorithm.
-- `lnpr`: The logarithm of the acceptance probability.
-- `lnZU[1]`: The logarithm of the partition function.
-
+返回值 / Returns
+- spin：采样或重放的构型。 / Sampled or replayed configuration.
+- lnpr：各步条件概率的对数之和，即 log q。 / Sum of log conditional probabilities, i.e. log q.
+- lnZU[1]：内部累加量，调用方另算完整能量。 / Internal accumulator. The caller recomputes the full energy.
 """
 function TNMH_oe(pa::Parament, sp::Spin, te::Tensor,spin::Array{Int,3},zin::Int,yin::Int,xin::Int, forced::Bool=false)
     lnZpast = 0; dim = 1<<pa.zchunk
@@ -379,7 +379,7 @@ function TNMH_oe(pa::Parament, sp::Spin, te::Tensor,spin::Array{Int,3},zin::Int,
             lnZq .+=  te.HorizontTensorsDw.lnZ[y] + te.VerticalTensorsRi.lnZ[x] + te.VerticalTensorsLe.lnZ[1]
             pi = [1.0/(sum(exp.(lnZq[:].-lnZq[i]))) for i in 1:1<<pa.zchunk]
 
-            ######for test#############################################################
+            # 可选的归一化检查，默认关闭。 / Optional normalization check, disabled by default.
             # nz = lnZq[1]+log(1+sum(exp(lnZq[q]-lnZq[1]) for q in 2:1<<pa.zchunk) )-lnZpast
             # if nz > 1e-4
             #     println(pi,' ',lnZq[:],' ',lnZpast,' ',nz,' ',tey,' ',tex)
@@ -412,7 +412,7 @@ end
 function flip_model!(sp::Spin, spin::Array{Int,4})
     new_spin = similar(spin)
     new_bond = similar(sp.bond)
-    # the index here need to be flip inverse
+    # 按逆置换重新排列邻接键的方向。 / Remap bond directions using the inverse permutation.
     for z in 1:size(spin, 1)
         for y in 1:size(spin, 2)
             for x in 1:size(spin, 3)

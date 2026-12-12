@@ -1,4 +1,5 @@
 #!/bin/bash
+# 检查队列锁，只启动未运行的任务。 / Check queue locks and launch only inactive jobs.
 set -eu
 cd -- "$(dirname -- "$0")" || exit 1
 test -f list7 && test -f reference.csv || { echo "Run init.sh first"; exit 1; }

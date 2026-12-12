@@ -1,0 +1,21 @@
+{
+  "size": 8,
+  "betas": [
+    0.9
+  ],
+  "bond_dim": 4,
+  "pairs": 1,
+  "warmup": 1,
+  "sweeps": 2,
+  "disorder_seed": 17,
+  "seed": 42,
+  "device": "cpu",
+  "out": "results\\chen-cpu-L8-entry",
+  "torch": "2.10.0+cpu",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cuda": null,
+  "gpu": null,
+  "boundary": "open",
+  "model": "3D EA with equiprobable +/-1 couplings",
+  "time_unit": "wall seconds"
+}

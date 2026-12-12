@@ -1,4 +1,6 @@
-"""Reproducible small-lattice budget study for the course report."""
+"""课程报告的小格点预算对照实验。
+Reproducible small-lattice budget study for the course report.
+"""
 import argparse
 import csv
 import json
@@ -13,6 +15,7 @@ from .ising import configurations, energy, exact_reference
 from .van import VAN
 
 
+# 依次为训练步数、预热轮数和正式采样轮数。成本由实际计时得到。
 # Steps, MCMC warmup and production sweeps. The actual cost is measured, not inferred.
 BUDGETS = {"low": (400, 8, 24), "medium": (900, 16, 56), "high": (1800, 24, 112)}
 SEEDS = (101, 1009, 2027, 4099)
@@ -34,6 +37,7 @@ def case_dir(root, dim, level, seed):
 def collect(root, device):
     root.mkdir(parents=True, exist_ok=False)
     torch.set_num_threads(1)
+    # 优化器首次更新会触发模块加载，在计时前预热。
     # The first optimizer step triggers one-time imports. Warm up outside the measured runs.
     param = torch.nn.Parameter(torch.ones(1, device=device))
     opt = torch.optim.Adam([param])
@@ -52,7 +56,9 @@ def collect(root, device):
 
 @torch.no_grad()
 def exact_kernel(beta, chi):
-    """Independent-MH kernel on all 512 states; solve the Poisson equation for tau_H."""
+    """构造 512 个状态的独立提议 MH 核，解泊松方程求能量自关联时间。
+    Independent-MH kernel on all 512 states; solve the Poisson equation for tau_H.
+    """
     states = configurations(torch.arange(512), 9).reshape(-1, 3, 3).double()
     h = energy(states, (3, 3))
     target = (-beta*h).log_softmax(0)
@@ -97,7 +103,9 @@ def exact_kernel(beta, chi):
 
 @torch.no_grad()
 def free_energy_components(directory, rows, shape, betas):
-    """Use the frozen weights and exact node energies to separate signed errors."""
+    """用冻结的模型权重和各温度节点的精确能量分解有符号误差。
+    Use the frozen weights and exact node energies to separate signed errors.
+    """
     states = configurations(torch.arange(2**shape.numel()), shape.numel()).double()
     h = energy(states, shape)
     model = VAN(shape.numel()).double()
@@ -108,6 +116,7 @@ def free_energy_components(directory, rows, shape, betas):
         logq = model.log_prob(states)
         f_model = ((h+logq/b)*logq.exp()).sum().item()/shape.numel()
         tn, van = lookup["tn", b], lookup["van", b]
+        # 另用双精度重新抽样以诊断单精度评估的误差下限，不计入耗时。
         # Fresh float64 draws diagnose the float32 evaluation floor. Excluded from timing.
         torch.manual_seed(1000000+int(van["seed_used"]))
         draws = model.sample(2048)
@@ -157,8 +166,8 @@ def analyze(root):
                 continue
             values = np.array([float(row[field]) for row in rows])
             if field == "tau":
-                # A constant energy trace has undefined tau. Keep the number of
-                # usable seed runs explicit; never impute the independent baseline.
+                # 能量恒定时自关联时间无定义，记录有效种子数，不用独立抽样基准填补缺失值。
+                # Report valid seed counts for constant traces. Never impute the independent baseline.
                 values = values[np.isfinite(values)]
                 result["tau_n"] = len(values)
             if not np.isfinite(values).all():

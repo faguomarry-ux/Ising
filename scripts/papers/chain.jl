@@ -1,3 +1,5 @@
+# 保存复本重叠及随机数状态，支持从最近的断点恢复。
+# Save replica overlaps and random state for checkpoint recovery.
 include("engine.jl")
 using Dates
 function runchain(z,b,seed,w,n,id)
