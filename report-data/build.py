@@ -125,18 +125,19 @@ for j,m in enumerate(methods):
 w(r'\end{tikzpicture}\par\captionof{figure}{精确后验下的终点分布误差与生成成本。两列的横轴均从零开始，条形越短越好。}\label{fig:tradeoff}\end{center}')
 rows=[]
 for m in methods:
-    for k in [16,64]:
+    for k in [1,16,64]:
         for a in modes:
             r=exact[m,a,k]
             rows.append([methods[m],k,modes[a],*vals(r,'tv energy_error abs_mag_error',5),num(r['median_ms'],3)])
-table('两种生成规则下的分布误差、物理量误差与耗时',r'方法|步数|更新|$D$|$\Delta e$|$\Delta m$|耗时（毫秒）',rows,'cost3',3,1.25)
+table('两种生成规则下的分布误差、物理量误差与耗时',r'方法|步数|更新|$D$|$\Delta e$|$\Delta m$|耗时（毫秒）',rows,'cost3',3,1.14)
+interpretation('一步生成的反例',r'初始噪声与目标独立，强相关规则只恢复固定一条边的相关性。随机选边对十二条边取混合，终点总变差距离更低。')
 interpretation('相同的 16 步',r'流匹配按后验协方差绝对值选边，相比逐位独立更新，总变差距离降低约 18.4\%，反向扩散降低约 18.0\%。随机选边的改善较小，说明联合更新的位置也会影响结果。流匹配的绝对磁化误差略升，分布改善并不保证每个物理量都更准。')
 interpretation('相同的 17 毫秒预算',r'两种方法逐位更新 64 步只需 13.53 和 13.72 毫秒，距离分别为 0.00884 和 0.00949。强相关边更新 16 步已用去 16.46 和 16.68 毫秒，距离仍超过 0.03。')
-interpretation('成本来自哪里？',r'当前实现先求出全部十二条邻边的二位边缘，再选择一条边。因此随机选边也要支付全边收缩的成本。若能直接预测少数候选边的相关性，应重新测量这一时间差。')
+interpretation('成本来自哪里？',r'当前实现先求出全部十二条邻边的双自旋边缘分布，再选择一条边。因此随机选边也要支付全边收缩的成本。若能直接预测少数候选边的相关性，应重新测量这一时间差。')
 wu=data(long/'wu_summary.csv')
 chains=data(long/'chains.csv')
 page('D','附录 D　原论文复现：Wu 等的周期铁磁方格',fr'Wu 等的基准检验自由能精度，Chen 等的基准检验重叠的时间相关性。以下分别报告 {len(wu)} 个训练点和 {len(chains)} 条双复本链的结果。前者以精确解为准，后者与作者公开数据比较。')
-fig(long/'wu.pdf',r'Wu 等图 2(a) 的复算。左图放大 $\beta\geq0.38$ 区间，右图给出全部温度的绝对相对误差。','wu',1)
+fig(long/'wu.pdf',r'周期方格的自由能估计与精确解比较\cite{wu}。左图放大 $\beta\geq0.38$ 区间，右图给出全部温度的绝对相对误差。','wu',1)
 models=['made3','made6','conv3','conv6']
 errors={(r['model'],float(r['beta'])):100*float(r['relative_error']) for r in wu}
 refs=data(long/'wu_reference.csv')
@@ -148,10 +149,10 @@ for name,op in [('均值',mean),('最大值',max)]:
     rows.append([name,'--',*[f"{op(errors[m,float(r['beta'])] for r in refs):.6f}" for m in models]])
 table('精确的每自旋自由能与四种网络的相对误差绝对值（百分数）',
       r'$\beta$|精确值|MADE3|MADE6|Conv3|Conv6',rows,'wueval',0,1.18)
-interpretation('精度与稳定性',r'每点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。固定权重后独立抽取 4000 个样本。40 点中有 39 点误差低于 $0.1\%$。Conv3 在 7 个温度上误差最小，MADE6 的最大误差最低。单个种子不足以判定深度的普遍收益。\par\smallskip')
+interpretation('平均误差与最大误差',r'每点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。固定权重后独立抽取 4000 个样本。40 点中有 39 点误差低于 $0.1\%$。Conv3 在 7 个温度上误差最小，MADE6 的最大误差最低。单个种子不足以判定深度的普遍收益。\par\smallskip')
 interpretation('评估误差的含义',r'在 $\beta=0.4$，MADE6 的每自旋自由能为 $-2.198566$，误差为 $0.04250\%$，均匀场 NMF 和 Bethe 的误差分别为 $3.7665\%$ 和 $1.5534\%$。在 $\beta=1$，Conv6 的 4000 个评估值完全相同，样本标准误为零，仍有 $0.01739\%$ 的偏差。仅凭这些数值无法判断构型覆盖程度。')
 page('D2','D.2　Chen 等的三维 EA 自旋玻璃',r'采用 $8^3$ 开边界、等概率正负键。M、T1、T2 分别表示局域 Metropolis、单层和双层 TNMCMC。两种张量算法均取 $\chi=4$。每个无序实例用两个独立复本观测 $\lvert q\rvert$。')
-fig(long/'chen.pdf','Chen 等图 2(a) 的复算。虚线为作者参考值，实心点为本次 12 个无序实例的均值。','chen',1)
+fig(long/'chen.pdf',r'自旋玻璃的绝对重叠自关联时间与计算成本。虚线为文献参考值\cite{chen}，实心点为本次均值。','chen',1)
 layer=['M','T1','T2']
 done={(int(r['layers']),float(r['beta'])):r for r in data(long/'chen_summary.csv')}
 rows=[]
@@ -161,7 +162,7 @@ table(r'积分自关联时间 $\tau_6$（轮）与逐链计算后取均值的成
       r'$\beta$|M（轮）|T1（轮）|T2（轮）|M（秒）|T1（秒）|T2（秒）',rows,'chen',0,1.2)
 interpretation('双层与局域更新',r'按温度与无序种子配对，T2 在与 M 共同测试的 60 对中均以更少轮数去相关，实际成本却均高于 M。$\beta=1$ 时 M 和 T2 每轮分别耗时 0.0471 和 38.85 毫秒，T2 的平均自关联时间缩短至 M 的 $1/44.7$，平均成本仍为 M 的 18.5 倍。$\beta>1$ 未运行 M，表中以短横线标出。\par\smallskip')
 interpretation('双层与单层更新',r'T2 对 T1 的 108 对比较中，107 对的自关联时间更短，106 对的实际成本更低。$\beta=1.2$ 时 T1 和 T2 的平均成本分别为 182.72 和 16.21 秒。同一无序实例在多个温度下重复使用，配对计数仅描述本批结果。')
-page('D3','D.3　自旋玻璃的参考值与统计误差',r'参考自关联时间及误差取自作者补充图 S7 的 $L=8$ 数据，图 2(a) 的参考每轮耗时依次为 1、22、39.5 毫秒。本次各组取无序种子 17 至 28，标准误按 12 个实例的样本标准差除以 $\sqrt{12}$ 计算。')
+page('D3','D.3　自旋玻璃的参考值与统计误差',r'参考自关联时间及误差来自 Chen 等\cite{chen}公开的 $L=8$ 补充数据。M、T1、T2 的参考每轮耗时依次为 1、22、39.5 毫秒。本次各组取无序种子 17 至 28，标准误按 12 个实例的样本标准差除以 $\sqrt{12}$ 计算。')
 rows=[]
 for r in data(long/'reference.csv'):
     z=int(r['layers'])
@@ -169,8 +170,8 @@ for r in data(long/'reference.csv'):
     rows.append([layer[z],r['beta'],r['sweeps'],*vals(r,'tau error',2),*vals(v,'tau6 tau6_sem tau10',2)])
 table('23 组双复本链的生产轮数及两种自洽截窗估计（单位均为轮）',
       r'法|$\beta$|生产轮数|参考 $\tau$|参考误差|本次 $\tau_6$|标准误|本次 $\tau_{10}$',rows,'plan',0,1.24)
-w(r'原文逐点预算未完全给出。本次生产链长约为参考 $\tau$ 的 100 倍，至少一万轮，另加 10\% 预热。张量更新轮换三轴，沿选定轴遍历单层或相邻双层，以完整能量差和正反提议概率校正，未加入作者程序的额外局域扫描。计时包含两个复本。\par\smallskip')
-w(r'$\tau_6$ 与 $\tau_{10}$ 分别取 6 和 10 倍自洽截窗。T1 在 $\beta=0.80$ 的种子 25 无法确定后一窗口，该组不报 $\tau_{10}$ 均值。其余 275 条链中有 44 条满足 $\lvert\tau_{10}/\tau_6-1\rvert>20\%$。逐链估计及前后半链均值见 \texttt{report-data/long/chains.csv}。\par\smallskip')
-w(r'在 $\beta=1$，M 的参考自关联时间约为本次的 9.1 倍。三种算法的自关联时间排序与参考一致，但绝对值仍有明显差距。有限无序样本、截窗敏感性和更新细节限制定量比较，跨硬件耗时也不能直接换算。')
+w(r'各温度的预热与生产轮数按本次方案设置。本次生产链长约为参考 $\tau$ 的 100 倍，至少一万轮，另加 10\% 预热。张量更新轮换三轴，沿选定轴遍历单层或相邻双层，以完整能量差和正反提议概率校正，未加入作者程序的额外局域扫描。局域更新每轮按固定格点顺序扫描两个复本，与附录 A 的随机选点核不同。\par\smallskip')
+w(r'$\tau_6$ 与 $\tau_{10}$ 分别取 6 和 10 倍自洽截窗。T1 在 $\beta=0.80$ 的种子 25 无法确定后一窗口，该组不报 $\tau_{10}$ 均值。该链生产长度仅约为估计 $\tau_6$ 的 14 倍，前后半链的 $|q|$ 均值分别为 0.471 和 0.252，提示长时估计不稳。其余 275 条链中有 44 条满足 $\lvert\tau_{10}/\tau_6-1\rvert>20\%$。逐链估计及前后半链均值见 \texttt{report-data/long/chains.csv}。\par\smallskip')
+w(r'在 $\beta=1$，M 的参考自关联时间约为本次的 9.1 倍。三种算法的自关联时间排序与参考一致，但本次未重现相对局域更新的耗时优势。有限无序样本、截窗敏感性和更新细节限制定量比较，跨硬件耗时也不能直接换算。')
 w(r'\endgroup')
 Path('report-data/appendix.tex').write_text('\n'.join(tex)+'\n',encoding='utf-8')
