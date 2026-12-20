@@ -52,17 +52,17 @@ def graphs(p,name,tag):
     w(r'\noindent%')
     pair(p,name,'{}'.format(tag))
     fig(p/'dimensions.pdf',name+'中档预算下二维与三维的自由能误差',tag+'dim')
-    w(r'点为四个种子的实测值或其均值，自关联图与成本图采用跨种子样本标准差。自关联图的虚线和点线给出精确核及独立采样基准。成本图在 $\beta=0.4$ 对比三档预算，张量方法计入从零到目标逆温度的整条积分路径。')
+    w(r'左上图以温度 $T=1/\beta$ 为横轴，高预算的点和误差棒表示四次重复的均值与样本标准差。虚线、点划线和点线分别表示键维 1 的精确转移核、局域核和独立抽样基准。右上图固定 $\beta=0.4$，比较三档预算，切片法计入整条积分路径。右上图与下图的浅色点为单次观测，连线连接各组均值。')
 
 def interpretation(title,body):
     w(r'\par\medskip\noindent\textbf{'+title+r'}\quad '+body+r'\par')
 
 w(r'\begingroup\setlength{\parindent}{0pt}\setlength{\parskip}{2pt}\small')
-page('A','附录 A　问题一：同一预算下的采样效率与自由能误差',
+page('A','附录 A　问题一：采样的自关联时间与自由能误差',
      r'先比较九自旋方格上的能量自关联时间与自由能误差，再把更新区域从全格改为三维格点的一层。VAN 直接抽样，张量提议采用键维 $\chi=1$，另用精确核检验增大键维的作用。')
 graphs(base/'study','','')
 interpretation('相近耗时下的精度',r'$\beta=0.4$ 时，VAN 和切片积分在高预算下都用时约 0.64 秒，平均绝对误差分别为 $1.93\times10^{-7}$ 和 $4.98\times10^{-3}$。VAN 从中档升至高档后精度几乎不变，双精度重算显示单精度求值限制了进一步改善。')
-interpretation('为何三维更难',r'三维每次仅重抽一层，片外自旋保留了上一构型的信息。在 $\beta=0.4$ 时，平均接受率为 0.822，但能量自关联时间仍为 1.08 轮，高于独立采样的 0.50 轮。')
+interpretation('切片更新的相关性',r'三维每轮沿一个轴依次访问所有层。单次提议以其余层为条件。在 $\beta=0.4$ 时，平均接受率为 0.822，但能量自关联时间仍为 1.08 轮，高于独立采样的 0.50 轮。')
 page('A2','A.2　如何区分提议误差、预热不足与积分误差',
      r'九自旋方格有 512 个构型。M1、M2 分别为键维 1、2 的独立提议 MH，L 为每轮九次随机尝试的局域 Metropolis。U、P 分别表示均匀初态与全正初态，数字表示预热轮数。各距离均为总变差距离。')
 rr=data(base/'study/exact-kernel.csv')
@@ -87,18 +87,25 @@ interpretation('固定训练时间',r'$\beta=0.4$ 时单层、三层稠密、三
 interpretation('固定训练步数',r'在 $\beta=0.6$ 训练满 600 步后，三层稠密仍占优。完整枚举排除了训练集抽样波动，但参数量和优化难度同时改变，不能把差距全部归因于深度。')
 extra=Path('benchmarks/extended')
 page('B2','B.2　有限样本下，训练得更好能否推广到新构型？',
-     r'三个网络共享同一批训练样本与独立的 8192 个测试样本。每个温度和种子下，较小训练集取较大集的前缀。每组以最大似然训练 600 步，四个种子共 108 次训练。')
+     r'每个温度和种子下，三种架构共享训练样本和独立抽取的 8192 个测试样本。较小训练集取较大集的前缀。每组以最大似然训练 600 步，四个种子共 108 次训练。')
 fig(extra/'generalization.pdf',r'$\beta=0.4$ 时的泛化误差。左图虚线为训练损失，实线为测试损失。右图对真实分布精确求和，纵轴采用对数坐标。两图均取四种子平均。','heldout',1)
-g={(float(r['beta']),int(r['n']),r['network']):r for r in data(extra/'generalization-summary.csv') if r['step']=='600'}
+g={(float(r['beta']),int(r['n']),r['network'],int(r['step'])):r for r in data(extra/'generalization-summary.csv')}
 rows=[]
 for beta in (.2,.4,.6):
     for n in (64,512,4096):
-        rows.append([beta,n,*[num(g[beta,n,m][k],5) for k in ('test_nll','forward_kl_per_site') for m in model]])
-table('第 600 步的测试负对数似然与正向 KL 散度（每自旋，单位为 nat）',
+        rows.append([beta,n,*[num(g[beta,n,m,600][k],5) for k in ('test_nll','forward_kl_per_site') for m in model]])
+table('第 600 步的测试负对数似然与正向 KL 散度（四种子均值，每自旋 nat）',
       r'$\beta$|样本数|单层损失|稠密损失|卷积损失|单层 KL|稠密 KL|卷积 KL',rows,'heldout',3,1.25)
-interpretation('过拟合的证据',r'在 $\beta=0.4$、64 个训练样本下，三层稠密网络第 50 至 600 步的训练损失从 0.5133 降至 0.4092，测试损失从 0.6315 升至 1.5727。四个种子平均仅见 48 种不同构型。模型继续提高已见样本的似然，可能给未见状态分配过低的概率。')
-interpretation('样本量的作用',r'同温度下，样本数增至 4096 时三层稠密网络的总体 KL 从 1.00232 降至 0.00490。单层在 36 组配对中测试损失均低于两个三层模型。这里只比较固定训练终点，未对各结构分别选择早停步数。')
-interpretation('指标的区别',r'测试损失含分布自身的熵，跨温度比较宜看扣除该项后的总体 KL。逐次结果还保留反向 KL 对应的变分差与总变差距离。')
+early_rows=[]
+for m in model:
+    for step in [50,600]:
+        r=g[.4,64,m,step]
+        early_rows.append([model[m],step,*vals(r,'train_nll test_nll test_nll_sd forward_kl_per_site',5)])
+table(r'$\beta=0.4$、64 个训练样本时的损失与总体误差（每自旋 nat）',
+      r'结构|更新步数|训练损失|测试损失|测试损失标准差|正向 KL',early_rows,'heldpath',2,1.06)
+interpretation('过拟合的证据',r'在 $\beta=0.4$、64 个训练样本下，三层稠密网络第 50 至 600 步的训练损失从 0.5133 降至 0.4092，测试损失从 0.6315 升至 1.5727。64 次抽样平均只覆盖 48 种构型；正向 KL 同步上升，表明总体拟合也在恶化。')
+interpretation('样本量的作用',r'同温度下，样本数增至 4096 时三层稠密网络的每自旋正向 KL 从 1.00232 降至 0.00490。第 600 步按温度、样本数及种子配对，单层在 36 组中的测试损失均更低。')
+interpretation('训练终点的影响',r'卷积网络在第 50 步的平均测试损失低于单层，第 600 步则高于单层。两个检查点只用于比较轨迹，未用测试集选择训练步数。')
 page('C','附录 C　问题三：独立去噪、联合去噪与神经网络后验')
 fig(base/'denoising.pdf','各去噪步数的终点总变差距离。实线对应精确后验，虚线为学习单点后验的四个种子均值。','joint',.96)
 den=data(base/'denoise-summary.csv')
@@ -109,12 +116,12 @@ methods={'flow':'流匹配','diffusion':'扩散'}
 modes={'independent':'独立','random':'随机边','maxcov':'强相关边'}
 table('精确单点后验下的独立去噪',r'步数|流匹配 $D$|流匹配 $\Delta e$|流匹配 $\Delta m$|扩散 $D$|扩散 $\Delta e$|扩散 $\Delta m$',
  [[k,*sum([vals(exact[m,'independent',k],'tv energy_error abs_mag_error',5) for m in methods],[])] for k in steps],'flow',0,1.13)
-w(r'$D$ 为总变差距离；$\Delta e$ 和 $\Delta m$ 分别表示每自旋能量均值和每自旋绝对磁化均值的绝对误差。全部采用 $3\times3$ 开边界方格，$\beta=0.4$。下表中同一预测器用于两种生成规则。')
+w(r'$D$ 为总变差距离；$\Delta e$ 和 $\Delta m$ 分别表示每自旋能量均值和每自旋绝对磁化均值的绝对误差。全部采用 $3\times3$ 开边界方格，$\beta=0.4$。下表为九输出单点网络。同一种子的两种生成规则和三个步数均复用同一套权重，训练时间只发生一次。')
 table('学习单点后验的四种子均值与总变差距离的样本标准差',r'方法|步数|$D$|标准差|$\Delta e$|$\Delta m$|训练时间/s',
  [[methods[r['method']],r['steps'],*vals(r,'tv tv_sd energy_error abs_mag_error train_s',5)] for r in den if r['predictor']=='mlp'],'mlp')
-interpretation('误差何时停止下降？',r'精确单点后验下，增加步数持续改善分布。换用学习后验后，流匹配从 16 步增至 64 步，距离仅从 0.07494 降至 0.07349。此时预测误差限制了增加步数的收益。')
+interpretation('步数与预测误差',r'精确单点后验下，增加步数持续改善分布。换用学习后验后，流匹配从 16 步增至 64 步，距离仅从 0.07494 降至 0.07349。此时预测误差限制了增加步数的收益。')
 page('C2','C.2　固定步数与固定时间为何给出不同选择？',
-     r'固定 $\beta=0.4$，由精确后验构造转移矩阵并求终点分布。计时单独生成 512 个样本，包括后验收缩、选边与抽样，排除完整分布评估。耗时取四次计时的中位数。')
+     r'固定 $\beta=0.4$，用精确后验的单点或双点边缘构造近似转移核，枚举求终点分布。计时单独生成 512 个样本，包括后验收缩、选边与抽样，排除完整分布评估。耗时取四次计时的中位数。')
 # 同一行分别展示终点分布误差与生成耗时，两个横轴都从零开始。
 w(r'\begin{center}\begin{tikzpicture}[x=.01\linewidth,y=5.6mm,font=\footnotesize]')
 w(r'\definecolor{single}{HTML}{225B87}\definecolor{joint}{HTML}{B54D1E}')
@@ -149,7 +156,7 @@ interpretation('相同的 16 步',r'流匹配按后验协方差绝对值选边�
 interpretation('相同的 17 毫秒预算',r'两种方法逐位更新 64 步只需 13.53 和 13.72 毫秒，距离分别为 0.00884 和 0.00949。强相关边更新 16 步已用去 16.46 和 16.68 毫秒，距离仍超过 0.03。')
 interpretation('成本来自哪里？',r'当前实现先求出全部十二条邻边的双自旋边缘分布，再选择一条边。因此随机选边也要支付全边收缩的成本。下一页以网络同时预测十二条边的相关性，重新测量推理成本。')
 page('C3','C.3　预测边相关性能节省多少时间？',
-     r'同一批次对比五种方案。精确法按行收缩；网络法输出九个单点均值和十二个边乘积均值；混合法以精确均值配合网络预测的协方差。独立和联合分别记为 single 和 pair。')
+     r'本页重新计时，比较五种方案。精确法按行收缩；网络法另训 21 维输出模型，同时估计九个均值和十二个边乘积均值；混合法以精确均值配合网络预测的协方差。独立和联合分别记为 single 和 pair。')
 fig(extra/'edge-cost.pdf',r'横轴为生成 512 个构型的耗时，纵轴为总变差距离。每条线从左到右为 4、16、32、64 步，越靠近左下角越好。两轴均采用对数坐标。','edgecost',1)
 e={(r['method'],r['predictor'],r['mode'],int(r['steps'])):r for r in data(extra/'edge-summary.csv')}
 rows=[]
@@ -158,13 +165,13 @@ for pred,mode,name in [('exact','independent','精确独立'),('exact','maxcov',
         rows.append([name,k,*[v for m in methods for v in [*vals(e[m,pred,mode,k],'tv tv_sd',5),num(e[m,pred,mode,k]['ms'],2)]]])
 table('两种生成规则的总变差距离、跨种子标准差与中位耗时（毫秒）',
       r'方案|步数|流匹配 $D$|标准差|毫秒|扩散 $D$|标准差|毫秒',rows,'edgecost',2,1.15)
-interpretation('计时口径',r'每个配置对四个种子各随机交错计时五次，共 800 次。耗时含预测、选边与抽样，不含训练和终点分布枚举。精确法的分布误差无训练变动，以短横线标示。与前页计时分批进行，比较使用本页重测的基线。')
+interpretation('计时口径',r'每个配置对四个种子各随机交错计时五次，共 800 次。耗时含预测、选边与抽样，不含训练和终点分布枚举。精确法由枚举确定分布误差，标准差列以短横线标示。与前页计时分批进行，比较使用本页重测的基线。')
 interpretation('同一步数',r'16 步流匹配下，网络联合比精确联合少用约 64\% 时间，但总变差距离增至约 2.26 倍。保留精确单点均值后距离降至 0.03476。混合方案还需重新投影，不能把全部改善归因于单一误差项。')
 interpretation('相同预算',r'以 17 毫秒为限，精确独立 64 步在两种规则下均达到 $D<0.01$。网络与混合方案的受测配置均未超过这一精度。')
 wu=data(long/'wu_summary.csv')
 chains=data(long/'chains.csv')
 page('D','附录 D　原论文复现：Wu 等的周期铁磁方格',fr'Wu 等的基准检验自由能精度，Chen 等的基准检验重叠的时间相关性。以下分别报告 {len(wu)} 个训练点和 {len(chains)} 条双复本链的结果。前者以精确解为准，后者与作者公开数据比较。')
-fig(long/'wu.pdf',r'周期方格的自由能估计与精确解比较\cite{wu}。左图放大 $\beta\geq0.38$ 区间，右图给出全部温度的绝对相对误差。','wu',1)
+fig(long/'wu.pdf',r'周期方格的自由能估计与精确解比较\cite{wu}。左图放大 $\beta\geq0.38$ 区间，右图给出全部温度的相对误差的绝对值。','wu',1)
 models=['made3','made6','conv3','conv6']
 errors={(r['model'],float(r['beta'])):100*float(r['relative_error']) for r in wu}
 refs=data(long/'wu_reference.csv')
@@ -177,9 +184,9 @@ for name,op in [('均值',mean),('最大值',max)]:
 table('精确的每自旋自由能与四种网络的相对误差绝对值（百分数）',
       r'$\beta$|精确值|MADE3|MADE6|Conv3|Conv6',rows,'wueval',0,1.18)
 interpretation('平均误差与最大误差',r'每点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。固定权重后独立抽取 4000 个样本。40 点中有 39 点误差低于 $0.1\%$。Conv3 在 7 个温度上误差最小，MADE6 的最大误差最低。单个种子不足以判定深度的普遍收益。\par\smallskip')
-interpretation('评估误差的含义',r'在 $\beta=0.4$，MADE6 的每自旋自由能为 $-2.198566$，误差为 $0.04250\%$，均匀场 NMF 和 Bethe 的误差分别为 $3.7665\%$ 和 $1.5534\%$。在 $\beta=1$，Conv6 的 4000 个评估值完全相同，样本标准误为零，仍有 $0.01739\%$ 的偏差。仅凭这些数值无法判断构型覆盖程度。')
+interpretation('评估误差的含义',r'在 $\beta=0.4$，MADE6 的每自旋自由能为 $-2.198566$，相对误差为 $0.04250\%$，朴素平均场（NMF）和 Bethe 的误差分别为 $3.7665\%$ 和 $1.5534\%$。在 $\beta=1$，Conv6 的 4000 个评估值完全相同，样本标准误为零，仍有 $0.01739\%$ 的偏差。仅凭这些数值无法判断构型覆盖程度。')
 page('D2','D.2　Chen 等的三维 EA 自旋玻璃',r'采用 $8^3$ 开边界、等概率正负键。M、T1、T2 分别表示局域 Metropolis、单层和双层 TNMCMC。两种张量算法均取 $\chi=4$。每个无序实例用两个独立复本观测 $\lvert q\rvert$。')
-fig(long/'chen.pdf',r'自旋玻璃的绝对重叠自关联时间与计算成本。虚线为文献参考值\cite{chen}，实心点为本次均值。','chen',1)
+fig(long/'chen.pdf',r'自旋玻璃的绝对重叠自关联时间与计算成本。虚线为文献参考值\cite{chen}，实心点为 12 个无序实例的算术均值，右图先按链求乘积再取均值。','chen',1)
 layer=['M','T1','T2']
 done={(int(r['layers']),float(r['beta'])):r for r in data(long/'chen_summary.csv')}
 rows=[]
