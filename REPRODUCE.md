@@ -1,0 +1,258 @@
+# Ising 实验复现指南
+
+[返回项目首页](README.md) · [报告与数据索引](report-data/阅读说明.md)
+
+以下命令从仓库根目录执行。首次运行先安装 uv，再执行 `uv sync --locked`。只核对论文结果可直接使用 `python -X utf8 report-data/check_results.py`。
+
+## 复跑三组主实验
+
+2026 年 12 月 20 日核对的服务器配置如下。主机配置与各实验实际使用的资源分列在报告附录 E。
+
+| 项目 | 配置 |
+| --- | --- |
+| CPU 与内存 | Intel Core Ultra 7 265K，20 核 20 线程，系统可见内存约 251.1 GiB |
+| GPU | NVIDIA GeForce RTX 5090 D v2，显存 24,455 MiB，驱动 580.159.03 |
+| 系统 | Ubuntu 24.04.4 LTS，x86_64 |
+| 计算环境 | Python 3.12.14，PyTorch 2.10.0+cu128，NumPy 2.5.5，Julia 1.11.7 |
+
+主实验各用单个 CPU 计算线程，服务器同时运行其他任务。测试含 GPU 入口，加入扩展实验后服务器上 15 项均通过。这三组实验只需 Python 环境，后文 Julia 代码用于独立的原论文实验。
+
+```bash
+uv sync --locked
+uv run --locked python -m unittest discover -v
+bash scripts/three_questions.sh
+```
+
+[运行脚本](scripts/three_questions.sh)创建新的 `results/three-XXXXXXXX/`，运行三组计算并[汇总出图](experiments/three_report.py)。种子为 101、1009、2027、4099。问题一的第 i 个温度从零编号，以 s+2i 和 s+2i+1 区分 VAN 与张量采样；其余随机试验直接使用 s。问题三精确传播行中的 seed=0 表示无随机抽样，随机边在分布计算中对全部 12 种选择取平均。
+
+### 复跑有限样本与边预测实验
+
+2026-12-20 在同一 Linux 服务器完成，使用上述四个种子和单线程 CPU，保留 [逐次数据与图表](benchmarks/extended/)。从仓库根目录执行以下命令，新结果写入独立目录。完整运行会训练 108 个自回归网络及 4 个共享去噪网络。后者的生成耗时单独测量。
+
+```bash
+mkdir -p results
+d=$(mktemp -d results/extended-XXXXXXXX)
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+uv run --locked python -m experiments.generalization --out "$d/heldout.csv"
+uv run --locked python -m experiments.edge_study --out "$d/paired"
+cp "$d/heldout.csv" "$d/paired/"
+uv run --locked python -m experiments.extended_report --root "$d/paired"
+```
+
+只刷新归档汇总和图表可运行 `uv run --locked python -m experiments.extended_report`。程序同时核对配置覆盖率和原实验精确后验基线。之后重新生成附录并编译报告。
+
+### 两篇论文图 2(a) 的完整结果
+
+#### Wu 等 · 自由能精度
+
+采用[作者训练脚本](https://github.com/wdphy16/stat-mech-van/blob/e4a9400b17342a78cfc32e70165dd74da2bdfab1/src_ising/reproduce.sh)中的四个网络和十个温度，在 16×16 周期方格上固定种子 42，批量 1000，训练步号 0 至 10000。固定权重后每点独立评估 4000 个样本。下表对十个逆温度等权统计每自旋自由能的绝对相对误差。
+
+| 网络 | 平均误差 | 最大误差 | β=0.4 的误差 |
+| --- | ---: | ---: | ---: |
+| Conv3 | 0.01253% | 0.07662% | 0.07662% |
+| MADE6 | 0.01508% | 0.04250% | 0.04250% |
+| MADE3 | 0.02863% | 0.07707% | 0.07707% |
+| Conv6 | 0.03810% | 0.16572% | 0.06793% |
+
+**Conv3 在 7 个温度上误差最低，MADE6 的最大误差最小。** β=0.4 时，MADE6 估计为 −2.198566，精确值为 −2.199500，均匀场 NMF 和 Bethe 的误差分别为 3.7665% 和 1.5534%。单种子实验无法确定加深网络的普遍效果。
+
+Conv6 在 β=1.0 的 4000 个评估值完全相同，标准误为零，但相对误差仍为 0.01739%。仅凭自由能估计无法判定构型覆盖是否充分。左图放大 β≥0.38 的区间，右图覆盖全部温度。
+
+![Wu 自由能和相对误差](report-data/long/wu.png)
+
+#### Chen 等 · 去相关轮数与计算成本
+
+8³ 开边界 EA 自旋玻璃共测试 23 组方法与温度组合，每组使用相同的 12 个无序种子（17–28）。M、T1、T2 分别表示 Metropolis、TNMCMC-1 和 TNMCMC-2。前半表给出绝对重叠的积分自关联时间 τ₆，后半表给出逐链计算 τ₆ × 每轮耗时后得到的跨无序均值。横线表示超出 M 的测试范围。
+
+| β | M（轮） | T1（轮） | T2（轮） | M（秒） | T1（秒） | T2（秒） |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.80 | 506.96 | 274.68 | 25.53 | 0.0246 | 5.1161 | 0.9971 |
+| 0.85 | 855.03 | 333.39 | 53.10 | 0.0412 | 6.2981 | 2.0741 |
+| 0.90 | 1604.58 | 526.06 | 64.02 | 0.0765 | 9.8838 | 2.4965 |
+| 0.95 | 2528.04 | 898.21 | 84.74 | 0.1193 | 17.0219 | 3.3414 |
+| 1.00 | 4738.22 | 1108.53 | 105.92 | 0.2227 | 20.6513 | 4.1260 |
+| 1.05 | — | 1960.95 | 141.37 | — | 37.3407 | 5.4469 |
+| 1.10 | — | 2771.82 | 234.83 | — | 52.9516 | 9.0594 |
+| 1.15 | — | 4754.05 | 291.41 | — | 90.7347 | 11.2567 |
+| 1.20 | — | 9585.58 | 425.16 | — | 182.7236 | 16.2120 |
+
+**双层更新减少了去相关所需轮数，实际收益取决于每轮成本。** 按温度和无序种子配对，T2 对 M 的 60 对比较中，全部轮数更少、耗时更高。β=1.0 时，M 和 T2 每轮分别耗时 0.0471 和 38.85 毫秒。按组均值计算，T2 的自关联时间约为 M 的 1/44.7，去相关成本却为 M 的 18.5 倍。与 T1 相比，T2 在 108 对中有 107 对轮数更少、106 对成本更低。不同温度复用了无序样本，配对计数仅描述本批实验。
+
+![Chen 自关联时间与计算成本](report-data/long/chen.png)
+
+**Chen 等。** [作者数据](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/figure_data)中图 2(a) 的表列出了每轮耗时，参考自关联时间取自补充图 S7 的 L=8 行。虚线表示参考值，实心点表示本次均值。β=1.0 时，M、T1、T2 的参考自关联时间分别为 43057.45、2475.95、307.41 轮。自关联时间排序一致，但绝对值差距明显。原论文报告的相对局域更新的实际耗时优势在本次共同测试区间内未能重现，硬件和更新细节也有差异。
+
+**统计限制。** T1 在 β=0.80、种子 25 时未得到有限的 τ₁₀，该组 τ₁₀ 均值保留为 NaN。其余 275 条链中，44 条的两种截窗估计相差超过 τ₆ 的 20%。[逐链数据](report-data/long/chains.csv)包含前后半链的绝对重叠均值，[汇总表](report-data/long/chen_summary.csv)中的 `tau6_sem` 为 12 个无序实例的样本标准差除以 √12。
+
+[运行计划](report-data/long/reference.csv)覆盖 23 个方法与温度组合。Metropolis 的 β 为 0.80 至 1.00，TNMCMC-1、TNMCMC-2 为 0.80 至 1.20，间隔 0.05。两种张量更新取 χ=4。原始逐点预算未能完整确认，本次每点取 12 个无序种子（17 至 28），生产链长约为参考 τ 的 100 倍，至少 10000 轮，额外预热 10%。每轮更新两个复本，记录重叠绝对值的积分自关联时间。
+
+[Julia 实现](scripts/papers/engine.jl)改编自 [Fermichen99/TNMCMC](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/src)，保留[原 MIT 许可](scripts/papers/TNMCMC/LICENSE)。[张量收缩代码](scripts/papers/tensor_fixed.jl)以 Julia 数组运算替代 OMEinsum，按同一个提议分布计算原切片与候选切片的对数概率，条件概率设 10⁻¹⁴ 下限再归一化。接受判定使用完整能量差。每轮沿一个轴遍历所有单层或相邻双层窗口，轮换三轴，未加入作者 Simu.jl 的额外局域扫描。这里按论文算法独立复算，更新细节与作者程序有差异。
+
+### 在 Linux 上启动论文批量实验
+
+先完成下文的 CUDA 部署，确保系统有 Bash、flock 和 Julia 1.11.7。Julia 只使用标准库，可通过环境变量 `JULIA_BIN` 指定可执行文件的绝对路径。初始化会创建新目录、生成清单并验证小格点与断点回放。请记下输出的目录名。
+
+```bash
+bash scripts/papers/init.sh
+```
+
+把下面的目录替换为初始化输出。启动后会占用一张 CUDA GPU 和八个单线程 CPU 进程，可能持续多天。重复执行启动命令会跳过正在运行的队列，异常退出后可从本机可信断点续跑。
+
+```bash
+run=results/papers-XXXXXXXX
+bash "$run/resume.sh"
+bash "$run/status.sh"
+tail -f "$run/wu.log"
+```
+
+[汇总程序](scripts/papers/report.py)每五分钟从完成的任务生成 CSV、PNG 和 PDF。Wu 每 100 步保存检查点，Chen 保存每条链的状态、随机数状态和有符号重叠轨迹。原始数据与权重保存在本地 `results/`。如需另做课程对照，可在一个新建的运行目录中执行以下命令，独占 GPU 时计时更有可比性。
+
+```bash
+uv run --locked python -m experiments.study --device cuda --out "$run/study"
+(cd "$run" && ../../.venv/bin/python compare.py)
+```
+
+## Linux 一键部署
+
+```bash
+git clone https://github.com/faguomarry-ux/Ising.git
+cd Ising
+bash scripts/deploy.sh auto
+```
+
+支持 Linux x86_64。需要 Bash、Git、网络访问；系统上没有 uv 时还需要 curl。脚本可从任意工作目录调用，在仓库内创建 `.venv`，按锁文件安装 Python 与依赖，运行单元测试，再分别启动一次 VAN 训练和一次 EA 自旋玻璃采样。缺少 uv 时从 Astral 官方地址安装固定版本 0.12.19 到项目的 `.tools/uv/`，整个过程使用普通用户权限。部署成功时打印设备及新建的 `results/deploy-smoke/run-*/` 路径。重复部署会复用环境、分开保存各次测试输出。
+
+| 参数 | 设备选择 |
+| --- | --- |
+| `auto`（默认） | PyTorch 可用 CUDA 时使用 GPU，否则使用 CPU。 |
+| `cuda` | 要求 NVIDIA GPU 可用；不可用时退出并提示检查驱动与设备可见性。 |
+| `cpu` | 隐藏 GPU，使用 CPU 执行所有测试。Linux 三种模式共享锁定的 cu128 wheel，因此 CPU 模式的首次下载也包含 CUDA 运行库。 |
+
+部署测试预算很小，只检查依赖、设备及计算入口。正式训练单独启动，命令见后文。服务器须先具备与 PyTorch CUDA 12.8 构建兼容的驱动；脚本不会安装系统驱动。Windows x64 使用同一锁文件中的 CPU 构建。
+
+## 重做预算实验
+
+```bash
+uv run --locked python -m experiments.study --device cpu --out results/my-study
+uv run --locked python -m experiments.study --analyze-only --out results/my-study
+```
+
+第一条串行执行实验并完成统计和出图，`--out` 应指向新目录。第二条仅从完整的运行目录重新分析，读取各温度的权重和结果。GPU 上的同一入口接受 `--device cuda`；精确枚举与事后双精度诊断在 CPU 上进行。若更换机器，重新测量耗时。
+
+1. **固定总体和预算。** 采用零外场、开边界、最近邻耦合为 1 的铁磁模型。二维为 3×3 格点，逆温度从 0.1 至 0.6，间隔 0.1。低、中、高三档 VAN 分别训练 400、900、1800 步；每温度以 2048 个独立样本评估。MPS 取键维 1，每档分别预热 8、16、24 轮，生产采样 24、56、112 轮，每次运行八条链。三维为 2×2×2 格点，逆温度至 0.4，使用中档预算。
+2. **重复和计时。** 四个基础种子为 101、1009、2027、4099。每个种子轮换预算执行顺序，同一设备上各配置串行运行。VAN 计指定温度训练和评估；MPS 计到目标逆温度的整条热力学积分路径。结果文件保留实际运行时间和实际种子。
+3. **用精确基准检验。** 九自旋系统有 512 个构型，可以构造完整转移矩阵、验证详细平衡并求解平稳能量自关联时间。另比较局域单自旋更新（每轮九次有放回尝试）及键维 2 的集体更新。均匀初态和全正初态用于计算预热后的总变差距离；将温度步长从 0.2 逐次减半至 0.025，用精确能量隔离梯形求积误差。
+4. **分析误差。** 对每个冻结的 VAN 枚举其自由能，并额外用双精度重新抽样，区分变分误差、蒙特卡洛波动和单精度求值平台。MPS 使用精确网格积分作中间基准。短链出现常数能量轨迹时自关联留空值 NaN；汇总表用 `tau_n` 标出可用于该统计量的重复数。
+
+### 已发布的 CPU 结果
+
+本轮基准使用 AMD Ryzen 5 6600H、Windows x64、Python 3.12.14、PyTorch 2.10.0+cpu，单计算线程。共 16 组配置、176 条方法与温度记录。二维在逆温度 0.4 处，精确能量自关联时间为 VAN 0.500、键维 1 的集体更新 4.075、局域 Metropolis 1.162；键维 2 的集体更新在这个格点已达到 0.500。二维高档预算的平均每自旋自由能绝对误差约为 VAN 1.93×10⁻⁷、MPS 4.98×10⁻³。VAN 这一数值已受到单精度评估影响。尺寸、温度、键维和硬件均限定了结论的适用范围。
+
+| 数据或程序 | 内容 |
+| --- | --- |
+| [逐次记录](benchmarks/budget-study-v1/per-run.csv) | 每个种子、预算、温度和方法的实测值、精确参考、计时与误差分解 |
+| [汇总](benchmarks/budget-study-v1/aggregate.csv) | 44 组均值、样本标准差、有效自关联重复数 |
+| [精确转移核](benchmarks/budget-study-v1/exact-kernel.csv) · [积分网格](benchmarks/budget-study-v1/integration.csv) | 键维、局域更新及预热诊断；每个维度的纯求积误差 |
+| [温度与自关联](benchmarks/budget-study-v1/sampling-tau.pdf) · [成本与误差](benchmarks/budget-study-v1/sampling-cost.pdf) · [二维与三维](benchmarks/budget-study-v1/dimensions.pdf) | 误差棒为跨种子样本标准差，成本图小点是各次实测记录 |
+| [预算与统计代码](experiments/study.py) · [课程对照入口](experiments/run.py) | 批量复跑或按自定义参数运行 |
+
+公开仓库保留源代码、锁文件和小体积汇总，原始轨迹与权重由命令在本机 `results/` 下生成。Wu 等模型的 MIT 许可见 [LICENSE](experiments/wu_models/LICENSE)。
+
+## 原论文复现入口
+
+以下命令从项目根目录运行，兼容 PowerShell 和 Bash。先执行 `uv sync --locked`。本机用 `--device cpu`；在 Linux x86_64 NVIDIA 服务器上同步同一份源代码、`pyproject.toml`、`uv.lock`、`.python-version`，重新执行同步命令，再用 `--device cuda`。Linux CUDA 实测已通过，可用 `uv run --locked python -m unittest discover -v` 验证；此命令会在检测到 CUDA 时额外执行卷积反向传播、截断 SVD 与三轴切片更新。
+
+### Wu 等的二维周期铁磁 Ising 基准
+
+`experiments.reproduce_van` 每次运行一个网络、一个温度和一个种子。四个预设 `made3`、`made6`、`conv3`、`conv6` 对应作者图 2(a) 脚本中的四个模型。复用了作者 MIT 许可的 MADE 与 PixelCNN 类，仅适配包导入和张量设备、类型；版本及许可保存在 `experiments/wu_models/`。完善了跨平台训练入口、有限尺寸周期方格的精确自由能和独立评估。保留原代码的周期能量、零填充因果卷积、全局自旋翻转混合、退火、梯度裁剪和批均值基线。补充材料表 II 给出的 Adam 第二动量为 0.99，作者训练代码使用 0.999；本实现采用代码值并写入配置。[作者的图 2(a) 脚本](https://github.com/wdphy16/stat-mech-van/blob/e4a9400b17342a78cfc32e70165dd74da2bdfab1/src_ising/reproduce.sh) · [补充材料](https://arxiv.org/pdf/1809.10606)
+
+```bash
+uv run --locked python -m experiments.reproduce_van --device cpu --model made3 --size 3 --beta 0.4 --batch 24 --max-step 6 --eval-samples 96 --out results/wu-example
+uv run --locked python -m experiments.reproduce_van --device cuda --model made3 --size 16 --beta 0.4 --seed 42 --out results/wu-L16-b04
+```
+
+第二条使用原脚本的 batch 1000、学习率 0.001、退火率 0.998 及步骤 0 至 10000。遍历原图需要将逆温度从 0.1 至 1.0 每隔 0.1 分别运行四个模型，使用不同输出目录。短测试受退火影响，训练只经过较低的有效逆温度。`result.json` 给出有限环面精确自由能、最终权重在目标温度的独立样本估计、标准误、相对误差及训练期最低 100 步滑动平均。该标准误仅反映固定权重时的抽样误差。`samples.npz` 保存每步的实际逆温度、训练统计量及每个独立评估值。
+
+训练每 100 步及结束时原子替换 `checkpoint.pt`。沿用同一训练配置、种子和输出目录，加入 `--resume` 并增大 `--max-step` 即可续训。跨设备时恢复权重和优化器，以基础种子加恢复步号初始化目标设备的随机流；各运行段的设备与版本记录在 `config.json` 中。同设备 CPU 续训已与连续运行逐项核对。
+
+### Chen 等的三维 EA 自旋玻璃基准
+
+`experiments.reproduce_tn` 实现开边界、独立等概率取 ±1 的最近邻耦合，复现补充材料 Algorithm 2 的 TNMCMC-1 单层更新。固定片外自旋后，从切片底部逐行收缩边界 MPS，用 SVD 保留至多 `--bond-dim` 个奇异值，再从顶部逐行逐自旋抽样。新旧构型共用同一条件概率计算，MH 使用两者实际的对数提议概率。截断后取条件权重的绝对值，并将归一化后的正自旋概率限于 [10⁻¹², 1−10⁻¹²]；这是本实现为维持提议支持集所作的数值处理。每轮遍历同一轴的全部切片，轮间轮换三轴。局域对照每轮随机有放回地尝试翻转 L³ 个单自旋。[作者补充材料，Algorithm 2](https://arxiv.org/pdf/2509.23945)
+
+```bash
+uv run --locked python -m experiments.reproduce_tn --device cpu --size 3 --betas 0.8 0.9 --bond-dim 1 --pairs 2 --warmup 4 --sweeps 12 --out results/chen-example
+uv run --locked python -m experiments.reproduce_tn --device cuda --size 8 --betas 0.8 0.9 1.0 --bond-dim 4 --pairs 4 --warmup 32 --sweeps 128 --disorder-seed 17 --seed 42 --out results/chen-L8-pilot
+```
+
+同一无序样本用于两种方法和每对独立复本。记录 `bonds.npy`、有符号重叠轨迹、每自旋能量、接受率、每对复本的绝对重叠自关联时间及耗时。`tau_times_sweep_s` 是批量运行所有复本时的每轮墙钟时间乘以平均积分自关联时间；比较时固定复本数。常数轨迹的自关联时间记为 NaN。第二条命令是服务器试跑，正式复现需独立无序样本、充分预热、足以估计长相关尾的生产链，并检查窗口敏感性。此 Python 入口覆盖图 2(a) 中的 TNMCMC-1 与局域对照。双层 TNMCMC-2 见文首 Julia 批量实验，平行回火尚未实现。
+
+### 回到课程题一的共同模型
+
+同一有限键维算法已接入开边界铁磁比较入口。以下命令同时运行原有单层 VAN 和键维为 2 的 MPS 提议，两者共用同格点能量与精确基准。省略 `--bond-dim` 仍可复跑前期稠密行转移实验。三维改用 `--dim 3 --size 2`。
+
+```bash
+uv run --locked python -m experiments.run --device cpu --size 3 --bond-dim 2 --seed 42 --out results/course-mps-example
+```
+
+## Windows 本机 CPU
+
+在项目根目录用 PowerShell 运行。uv 会根据 `.python-version` 创建项目专属的 `.venv`，按 `uv.lock` 安装依赖。
+
+```powershell
+uv sync --locked
+uv run --locked python -m unittest -v experiments.test_sampling
+uv run --locked python -m experiments.run --device cpu --dim 2 --size 3 --seed 42
+```
+
+最后一条命令默认扫描五个逆温度，分别训练 VAN 和运行切片采样，将结果写入新的 `results/<时间戳>/`。指定 `--out` 时请给一个新目录，以保留已有结果。以下命令可另建一组三维八自旋测试。
+
+```powershell
+uv run --locked python -m experiments.run --dim 3 --size 2 --steps 45 --betas 0.1 0.2 0.3 --warmup 12 --sweeps 64 --seed 42
+```
+
+## Linux x86_64 与 NVIDIA GPU
+
+把 `experiments/`、`pyproject.toml`、`uv.lock`、`.python-version` 和本说明复制到服务器的同一个目录。在服务器上重新生成 `.venv`。锁文件按系统选择 PyTorch 2.10.0 的官方构建，Windows x64 使用 CPU，Linux x86_64 使用 CUDA 12.8。服务器需已安装 uv，并具有兼容的 NVIDIA 驱动及 Linux 运行库。本项目核对过 Linux 依赖解析，实机驱动和 GPU 型号需在服务器上确认。[PyTorch 构建列表](https://pytorch.org/get-started/previous-versions/) · [uv 的 PyTorch 配置](https://docs.astral.sh/uv/guides/integration/pytorch/)
+
+```bash
+nvidia-smi
+uv sync --locked
+uv run --locked python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))"
+uv run --locked python -m experiments.run --device cuda --size 3 --betas 0.2 0.4 --steps 10 --warmup 4 --sweeps 16
+```
+
+完成小测试后，可在仍有精确基准的 $4\times4$ 系统上增加训练步数、评估样本数和链数。例如：
+
+```bash
+uv run --locked python -m experiments.run --device cuda --size 4 \
+  --betas 0.05 0.10 0.15 0.20 0.25 0.30 0.35 0.40 0.45 0.50 \
+  --steps 1000 --batch 512 --samples 8192 --chains 32 --warmup 100 --sweeps 500 \
+  --seed 42 --out results/linux-L4-seed42
+```
+
+显式传入 `--device cuda` 会在 CUDA 不可用时退出。选用 `--method van` 或 `--method tn` 可以单独运行某种方法。所有参数见 `uv run --locked python -m experiments.run --help`。
+
+## 两种方法如何比较
+
+| 实现 | 一次样本或更新的含义 | 自由能的来源 |
+| --- | --- | --- |
+| VAN（`van.py`） | 单层掩码 Bernoulli 网络按位直接采样，参数固定后各构型独立。训练最小化变分自由能，梯度使用留一基线。 | 在独立评估批次上取 $H+\log q/\beta$ 的均值，再除以自旋数。变分上界适用于总体期望，有限样本估计有波动。 |
+| 张量网络切片采样（`tensor_sampler.py`） | 行转移矩阵在对数域收缩。二维一次提议覆盖全格点，三维一轮沿选定轴逐片更新，下一轮轮换轴向。 | 以 `beta=0` 的解析值为起点，对平衡态的每自旋能量作梯形热力学积分。应加密逆温度网格检查积分误差。 |
+| 精确枚举（`ising.py`） | 对不超过 16 个自旋的系统枚举全部构型，按能量统计简并度。 | 直接由配分函数计算同尺寸、同边界的精确值。较大系统的精确值与误差字段留空。 |
+
+早期初验使用稠密行转移矩阵精确收缩一个可控的提议分布，默认提议逆温度为目标逆温度的 0.8 倍。`--proposal-scale 1` 恢复条件热浴更新，接受率为 1。宽度上限 8 仅适用于这个稠密版本，行状态数为 $2^L$。上面的 `--bond-dim` 使用目标温度和截断 MPS，原论文 EA 实验则通过独立入口运行。
+
+## 结果、计时和画图
+
+- `config.json` 记录完整参数、设备、软件版本与基础种子。`summary.csv` 每行是一种方法在一个逆温度下的结果，含实际使用的种子。能量和自由能均按每自旋报告。
+- `van-*.npz` 保存训练曲线和独立评估样本的能量、自由能估计；同名 `.pt` 保存可用 `map_location` 跨设备加载的模型权重。`tn-*.npz` 保存按“链 × 生产轮次”排列的能量轨迹与各链自关联时间。
+- 自关联时间采用从 $1/2$ 起算、在第一个非正相关处截断的估计。VAN 的时间单位为一次独立抽样，切片采样的单位为一轮更新。各链先单独估计再取平均，常数轨迹记作 `nan`。短链只用于检查流程。
+- `setup_s` 分别计入模型初始化与训练、切片初始化与预热。`sampling_s` 计入生产采样与结果传回主机。自由能成本 `free_energy_cost_s` 对切片法累加到目标逆温度的整条积分路径。CUDA 计时在阶段边界同步。计时区间排除精确枚举与写盘，首次运行会含运行时初始化开销。
+
+完成“回到课程题一的共同模型”中的示例后，按如下命令出图：
+
+```bash
+uv run --locked python -m experiments.plot results/course-mps-example --beta 0.4 --out results/course-mps-example/fig
+```
+
+输出 `sampling-tau.pdf` 与 `sampling-cost.pdf`。单次预算在成本图上为每种方法提供一个点。要比较成本与精度，可保持设备、温度网格和格点固定，以几种预算重复运行，然后向画图命令传入多个结果目录。正式比较应独占同一设备，重复多个种子并分析波动。跨预算、跨种子的统计与精确核基准见本文开头的预算实验入口。
