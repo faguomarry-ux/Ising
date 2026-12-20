@@ -1,6 +1,6 @@
 # Ising 模型的采样效率、网络结构与联合去噪
 
-[阅读完整报告（PDF）](document.pdf) · [正文源码](document.tex) · [附录源码](report-data/appendix.tex) · [主实验数据](benchmarks/three-questions/) · [论文复现数据](report-data/long/)
+[阅读完整报告（PDF）](document.pdf) · [正文源码](document.tex) · [实验附录](report-data/appendix.tex) · [代码附录](report-data/code-appendix.tex) · [主实验数据](benchmarks/three-questions/) · [论文复现数据](report-data/long/)
 
 怎样在有限计算时间内生成既符合能量分布、又保留空间相关性的 Ising 自旋构型？我们依次比较采样算法、网络结构和去噪时的联合更新。问题三将离散流匹配（Discrete Flow Matching）与反向扩散放在同一条概率路径上，分别考察固定步数和固定时间下的误差。
 
@@ -24,13 +24,22 @@
 | B | 11–12 | [36 次全状态训练](benchmarks/three-questions/architecture/curves.csv) · [108 次有限样本训练](benchmarks/extended/heldout.csv) |
 | C | 13–15 | [原去噪实验](benchmarks/three-questions/paths/) · [边预测误差](benchmarks/extended/quality.csv) · [800 次计时](benchmarks/extended/cost.csv) |
 | D | 16–18 | [Wu 和 Chen 的完整结果及参考值](report-data/long/) |
-| E | 19–20 | [实验代码](experiments/)与[部署和批量运行脚本](scripts/) |
+| E | 19–22 | [服务器配置与复现说明](report-data/code-appendix.tex) · [核心代码](experiments/) · [批量运行脚本](scripts/) |
 
-在仓库根目录运行 `latexmk -lualatex document.tex` 即可用归档数据编译报告，需安装支持中文的 TeX 发行版。附录已生成，编译无需重新训练。更新归档数据后，可用 `python -X utf8 report-data/build.py` 重新生成附录，再核对正文引用的数值和页码。
+在仓库根目录运行 `latexmk -lualatex document.tex` 即可用归档数据编译报告，需安装支持中文的 TeX 发行版。编译需保留实验源码目录，附录 E 使用 LaTeX 的 qrcode 宏包并直接读取 Python 与 Julia 文件。实验代码链接固定到 [c428eef](https://github.com/faguomarry-ux/Ising/tree/c428eef4e35eff28c7a02aa4a4526c02347a0bb8)，编译修订版报告请使用主分支。编译无需重新训练。更新归档数据后，可用 `python -X utf8 report-data/build.py` 重新生成附录，再核对正文引用的数值和页码。
 
 ## 复跑三组主实验
 
-Linux x86_64，Python 3.12.14，PyTorch 2.10.0+cu128，NumPy 2.5.5，Intel Core Ultra 7 265K。主实验各用单个 CPU 计算线程，服务器同时运行其他任务。测试含 GPU 入口，加入扩展实验后服务器上 15 项均通过。这三组实验只需 Python 环境，后文 Julia 代码用于独立的原论文实验。
+2026 年 12 月 20 日核对的服务器配置如下。主机配置与各实验实际使用的资源分列在报告附录 E。
+
+| 项目 | 配置 |
+| --- | --- |
+| CPU 与内存 | Intel Core Ultra 7 265K，20 核 20 线程，系统可见内存约 251.1 GiB |
+| GPU | NVIDIA GeForce RTX 5090 D v2，显存 24,455 MiB，驱动 580.159.03 |
+| 系统 | Ubuntu 24.04.4 LTS，x86_64 |
+| 计算环境 | Python 3.12.14，PyTorch 2.10.0+cu128，NumPy 2.5.5，Julia 1.11.7 |
+
+主实验各用单个 CPU 计算线程，服务器同时运行其他任务。测试含 GPU 入口，加入扩展实验后服务器上 15 项均通过。这三组实验只需 Python 环境，后文 Julia 代码用于独立的原论文实验。
 
 ```bash
 uv sync --locked

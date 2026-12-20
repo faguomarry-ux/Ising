@@ -1,0 +1,113 @@
+% 代码页单独维护，避免重新生成统计附录时覆盖。源码行号与链接共用参数。
+\begingroup
+\newcommand{\IsingRepo}{https://github.com/faguomarry-ux/Ising}
+\newcommand{\IsingRev}{c428eef4e35eff28c7a02aa4a4526c02347a0bb8}
+\newcommand{\Elink}[2]{\href{#1}{\textcolor{CLGPYCodeAccent}{#2}}}
+\newcommand{\Eentry}[1]{\Elink{\IsingRepo/blob/\IsingRev/experiments/#1}{\texttt{\detokenize{#1}}}}
+\newcommand{\Edir}[2]{\Elink{\IsingRepo/tree/\IsingRev/#1}{#2}}
+\newcommand{\Ehead}[1]{\par\medskip\noindent{\bfseries\color{CLGPYCodeAccent}#1}\par\nobreak\smallskip}
+\newcommand{\Ecode}[4][python]{%
+  \par\smallskip\noindent\Elink{\IsingRepo/blob/\IsingRev/#2\#L#3-L#4}{\texttt{\detokenize{#2}}}\hfill
+  {\footnotesize\color{CLGPYCodeMuted}第 #3--#4 行}\par\nobreak
+  \CodeInput[language=#1,firstline=#3,lastline=#4,fontsize=\footnotesize]{#2}}
+\newcommand{\Epage}[2]{\phantomsection\pdfbookmark[1]{#2}{code-#1}\label{app:#1}\small\setlength{\parindent}{0pt}}
+\begin{codepage}[附录 E\quad 实验平台、代码仓库与复现说明]
+\Epage{E}{附录 E　实验平台与代码仓库}
+\noindent\begin{minipage}[c]{.82\linewidth}
+{\large\bfseries 完整实验代码与数据}\par\smallskip
+\Elink{\IsingRepo}{\texttt{https://github.com/faguomarry-ux/Ising}}\par\smallskip
+\Elink{\IsingRepo/tree/\IsingRev}{实验代码快照 \texttt{c428eef}}\quad
+\Elink{\IsingRepo/archive/\IsingRev.zip}{下载该版源码和数据}\quad
+\Elink{\IsingRepo/blob/main/README.md}{复现指南}\par\smallskip
+二维码指向仓库首页。点击代码框上方的文件名，可查看快照中的对应行。报告和编译说明以主分支为准。
+\end{minipage}\hfill\begin{minipage}[c]{.16\linewidth}\centering
+\qrcode[height=1.95cm]{https://github.com/faguomarry-ux/Ising}
+\end{minipage}
+\Ehead{E.1\quad 服务器配置与计算分工}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}\toprule
+项目 & 服务器实测配置（2026 年 12 月 20 日核对）\\\midrule
+处理器 & Intel Core Ultra 7 265K，单路，20 核、20 线程\\
+系统内存 & 操作系统可见约 251.1 GiB\\
+图形处理器 & NVIDIA GeForce RTX 5090 D v2，显存 24\,455 MiB\\
+系统与驱动 & Ubuntu 24.04.4 LTS（x86\_64），NVIDIA 580.159.03\\
+计算环境 & Python 3.12.14，NumPy 2.5.5，PyTorch 2.10.0+cu128\\
+运行时 & PyTorch 对应 CUDA 12.8，Julia 1.11.7\\\bottomrule
+\end{tabular*}
+\par\medskip
+附录 A 至 C 使用单线程 CPU，便于比较小格点上不同算法的实际开销。附录 D 中，周期方格的 VAN 训练使用单张 GPU，三维自旋玻璃采样由八个单线程 Julia 进程分担。服务器同时承担其他任务，表中耗时按批次比较。
+\Ehead{代码与结果的对应关系}
+下表前两列给出正文问题与入口，第三列链接到归档记录。Python 文件位于 \Edir{experiments}{\texttt{experiments/}}，批量脚本位于 \Edir{scripts}{\texttt{scripts/}}。\par\smallskip
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}\toprule
+报告位置 & 运行入口 & 归档结果\\\midrule
+A\quad 采样与精确核 & \Eentry{study.py} & \Edir{benchmarks/three-questions/study}{预算、转移核与积分误差}\\
+B\quad 全状态训练 & \Eentry{architecture_study.py} & \Edir{benchmarks/three-questions/architecture}{36 次训练曲线}\\
+B.2\quad 泛化 & \Eentry{generalization.py} & \Edir{benchmarks/extended}{108 次训练、864 条记录}\\
+C\quad 去噪与计时 & \Eentry{denoise_study.py}, \Eentry{denoise_timing.py} & \Edir{benchmarks/three-questions/paths}{终点误差与批量耗时}\\
+C.3\quad 边预测 & \Eentry{edge_study.py} & \Edir{benchmarks/extended}{112 条误差与 800 次计时}\\
+D\quad 原尺寸复现 & \Elink{\IsingRepo/blob/\IsingRev/scripts/papers/init.sh}{\texttt{papers/init.sh}} & \Edir{report-data/long}{40 个训练点与 276 条链}\\\bottomrule
+\end{tabular*}
+\Ehead{随机种子与配对}
+基础种子为 101、1009、2027、4099。问题一按从零编号的温度序号 $i$ 分别取 $s+2i$ 和 $s+2i+1$。问题二固定温度和种子后，各结构共享训练集与测试集，训练集按样本量嵌套。问题三同一种子的两种生成规则使用相同的预测网络。
+\Ehead{获取代码与检查环境}
+在装有 Git 和 uv 的 Linux 环境中执行。锁文件固定 Python 依赖。服务器的 15 项测试全部通过，无 CUDA 的机器会跳过对应设备测试。
+\begin{sourcecode}[numbers=none,fontsize=\footnotesize]
+git clone https://github.com/faguomarry-ux/Ising.git
+cd Ising
+git switch --detach c428eef
+uv sync --locked
+uv run --locked python -m unittest discover -v
+\end{sourcecode}
+\end{codepage}
+
+\begin{codepage}[E.2\quad 采样与网络训练的核心实现]
+\Epage{E2}{E.2　采样与网络训练的核心实现}
+以下节选在编译时直接导入，保留原行号。运行入口见第~\pageref{app:E} 页。
+\Ehead{问题一\quad 变分梯度与集体更新}
+VAN 从当前分布抽取独立样本。分数 $\beta H+\log q_\theta$ 用 \texttt{detach()} 固定，梯度通过对数概率传播。批量修正 $B/(B-1)$ 使中心化分数等价于使用留一基线。
+\Ecode{experiments/van.py}{37}{44}
+对切片提议，先生成候选，再按同一条件概率重放旧切片。接受判定同时包含能量变化和反向、正向对数提议概率之差。拒绝时保留原构型。
+\Ecode{experiments/boundary_mps.py}{115}{122}
+\Ehead{问题二\quad 全状态变分训练与有限样本拟合}
+全状态实验对 512 个构型求和。\texttt{target} 为精确分布的对数，\texttt{gap} 即每自旋变分差 $D_{\rm KL}(q_\theta\Vert p_\beta)/(9\beta)$。
+\Ecode{experiments/architecture_study.py}{39}{45}
+有限样本实验用训练集的经验频率 \texttt{train} 加权。只对出现过的构型反向传播，独立测试集和总体分布均不参与参数更新。
+\Ecode{experiments/generalization.py}{57}{61}
+\end{codepage}
+
+\begin{codepage}[E.3\quad 逐位去噪与边相关性预测]
+\Epage{E3}{E.3　逐位去噪与边相关性预测}
+\Ehead{问题三\quad 从后验均值到下一步的转移概率}
+给定当前构型 $y$ 及干净构型的后验均值 $m$，下一时刻的条件均值为 $ay+bm$。下列函数根据当前时刻 $t$ 和下一时刻 $u$ 返回两种生成规则的系数 $(a,b)$。
+\Ecode{experiments/denoise_study.py}{53}{60}
+\Ehead{由网络输出构造合法的双自旋概率}
+网络输出九个单点均值和十二个相邻乘积均值。下式先将每条边的乘积均值投影到概率非负所允许的区间，再减去两个均值的乘积，得到协方差。
+\Ecode{experiments/edge_study.py}{43}{46}
+\Ehead{选边与条件抽样}
+每个构型选取一条绝对协方差最大的边。第一位使用自身边缘概率，第二位根据第一位的抽样结果作条件修正。代码中的 $b^2/4$ 将干净自旋的后验协方差转换为下一步两个正自旋指示变量的协方差。
+\Ecode{experiments/edge_study.py}{85}{97}
+\Ehead{误差与耗时如何核对}
+\Elink{\IsingRepo/blob/\IsingRev/experiments/denoise_study.py}{\texttt{propagate}} 对所有状态传播概率，给出终点分布。上列 \texttt{draw} 直接生成 512 个样本，计时不含枚举。扩展实验在四个种子下各计时五次，取 20 次测量的中位数。网络独立、网络联合和混合方案在同一种子内共享权重。
+\end{codepage}
+
+\begin{codepage}[E.4\quad 原尺寸复现与批量运行]
+\Epage{E4}{E.4　原尺寸复现与批量运行}
+\Ehead{Wu 等的周期方格\quad CUDA 自回归训练}
+固定种子 42。随训练步数提高逆温度，使用批均值基线并裁剪梯度。四个模型分别覆盖十个温度，完成训练后独立评估自由能。网络实现和原作者许可见 \Edir{experiments/wu_models}{\texttt{experiments/wu\_models/}}。
+\Ecode{experiments/reproduce_van.py}{89}{99}
+\Ehead{Chen 等的自旋玻璃\quad Julia 双复本更新}
+两个复本共享无序键，种子取 17 至 28。下列循环依次访问单层或双层窗口，\texttt{lo} 和 \texttt{ln} 分别为旧切片和候选切片的对数提议概率。每轮结束后轮换轴向。作者代码与参考数据来源见 \Edir{scripts/papers/TNMCMC}{\texttt{scripts/papers/TNMCMC/}}。
+\Ecode[julia]{scripts/papers/engine.jl}{31}{41}
+\Ehead{从仓库根目录运行}
+附录 A 至 C 的基础实验由第一条命令生成。随后几行运行 B.2 与 C.3，并将新结果写入独立目录。已有的归档数据保持不变。
+\begin{sourcecode}[numbers=none,fontsize=\footnotesize]
+bash scripts/three_questions.sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+d=$(mktemp -d results/extended-XXXXXXXX)
+uv run --locked python -m experiments.generalization --out "$d/heldout.csv"
+uv run --locked python -m experiments.edge_study --out "$d/paired"
+cp "$d/heldout.csv" "$d/paired/"
+uv run --locked python -m experiments.extended_report --root "$d/paired"
+\end{sourcecode}
+附录 D 另需 Julia、可用的 CUDA 设备和 \texttt{flock}。执行 \texttt{bash scripts/papers/init.sh} 生成任务目录并校验小格点。执行其打印的 \texttt{resume.sh} 命令启动长任务，同目录的 \texttt{status.sh} 显示进度。完整记录与重绘方法见 \Elink{\IsingRepo/blob/\IsingRev/README.md}{仓库说明}。
+\end{codepage}
+\endgroup

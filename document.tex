@@ -1,6 +1,7 @@
 % !TeX program = lualatex
 % 编译：latexmk -lualatex document.tex
 \documentclass{CLGPY}
+\usepackage{qrcode}
 \ctexset{
   section/beforeskip=7pt, section/afterskip=3pt,
   subsection/beforeskip=5pt, subsection/afterskip=2pt,
@@ -319,37 +320,5 @@ We examine three questions about Ising sampling. First, how do autoregressive sa
 
 \clearpage
 \input{report-data/appendix.tex}
-\begin{codepage}[附录 E\quad 代码与复现说明]
-\label{app:E}
-\subsection*{运行环境与种子}
-Linux x86\_64，Intel Core Ultra 7 265K，Python 3.12.14，PyTorch 2.10.0，NumPy 2.5.5。三个问题的主要数据均使用单线程 CPU。种子为 101、1009、2027、4099。问题一第 $i$ 个温度（从零起算）用 $s+2i$ 和 $s+2i+1$；问题二和三直接用 $s$。精确枚举无需种子。服务器同时运行其他实验，耗时只作本机对照。
-\subsection*{从项目根目录执行}
-\begin{sourcecode}
-uv sync --locked
-uv run --locked python -m unittest discover -v
-bash scripts/three_questions.sh
-\end{sourcecode}
-上列脚本对应附录 A 至 C。附录 D 的原尺寸复现使用 CUDA 训练 VAN，并用 Julia 1.11.7 运行双复本链。批量命令见 README。
-\subsection*{问题一：变分梯度与切片接受判定}
-
-  \CodeInput[language=python,firstline=37,lastline=44]{experiments/van.py}
-  \CodeInput[language=python,firstline=115,lastline=122]{experiments/boundary_mps.py}
-
-
-\par\medskip\noindent\textbf{问题二：精确求和与参数更新}\par\smallskip
-
-\CodeInput[language=python,firstline=39,lastline=45]{experiments/architecture_study.py}
-\end{codepage}
-\begin{codepage}[附录 E\quad 去噪与实验数据索引]
-\subsection*{问题三：两种生成规则}
-在下列代码中，$t$ 为当前时刻，$u$ 为下一时刻。返回值为正文条件均值中的系数 $a,b$。
-\CodeInput[language=python,firstline=53,lastline=60]{experiments/denoise_study.py}
-\subsection*{问题三：双自旋条件抽样}
-先抽取第一位，用其符号及后验协方差修正第二位为正的条件概率。其余位置仍从各自的边缘分布抽样。计时代码直接生成样本，误差评估另用全状态转移矩阵。
-\CodeInput[language=python,firstline=17,lastline=33]{experiments/denoise_timing.py}
-\subsection*{数据索引}
-主实验目录为 \texttt{benchmarks/three-questions/}。问题一的 \texttt{study/per-run.csv} 记录各次能量、自由能、时间和误差分量。问题二的 \texttt{architecture/curves.csv} 含 36 次训练从第 0 步到第 600 步的 21636 行。问题三的 \texttt{paths/paths.csv} 含 84 条误差记录，\texttt{paths/timings.csv} 含 240 次计时。表中数值按显示精度舍入，统计计算使用原始数值。
-
-\texttt{benchmarks/extended/} 收录有限样本训练轨迹、预测边相关性的分布误差及逐次计时。附录 D 的 \texttt{report-data/long/} 目录收录四种网络的独立评估、276 条链的逐链统计、跨无序均值与论文参考值。完整实现见 \texttt{experiments/} 和 \texttt{scripts/papers/}。
-\end{codepage}
+\input{report-data/code-appendix.tex}
 \end{document}
