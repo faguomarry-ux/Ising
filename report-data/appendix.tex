@@ -79,6 +79,29 @@ $\beta$ & 结构 & 600 步耗时/s & 平均变分差 & 标准差 & TV & 限时�
 变分差为 $D_{\mathrm{KL}}(q_\theta\Vert p_\beta)/(9\beta)$，TV 为第 600 步模型与精确分布的总变差距离。限时结果按每条曲线在 100 毫秒内最后完成的一步计算，再对四个种子取均值。单层在 $\beta=0.2$ 的结果接近双精度舍入下限。
 \par\medskip\noindent\textbf{固定训练时间}\quad $\beta=0.4$ 时单层、三层稠密、三层卷积在 100 毫秒内分别完成约 392、171 和 19 步。此时单层的平均变分差仅为三层稠密的 $1/15$。当 $\beta=0.6$ 时，三层稠密的变分差反而约为单层的 $1/16$。\par
 \par\medskip\noindent\textbf{固定训练步数}\quad 在 $\beta=0.6$ 训练满 600 步后，三层稠密仍占优。完整枚举排除了训练集抽样波动，但参数量和优化难度同时改变，不能把差距全部归因于深度。\par
+\clearpage\phantomsection\pdfbookmark[1]{B.2　有限样本下，训练得更好能否推广到新构型？}{pageB2}
+\noindent{\large\bfseries B.2　有限样本下，训练得更好能否推广到新构型？}\label{app:B2}\par\smallskip\hrule\medskip
+\noindent 三个网络共享同一批训练样本与独立的 8192 个测试样本。每个温度和种子下，较小训练集取较大集的前缀。每组以最大似然训练 600 步，四个种子共 108 次训练。\par\medskip
+\par\smallskip\begingroup\centering\includegraphics[width=1\linewidth]{benchmarks/extended/generalization.pdf}\par\captionof{figure}{$\beta=0.4$ 时的泛化误差。左图虚线为训练损失，实线为测试损失。右图对真实分布精确求和，纵轴采用对数坐标。两图均取四种子平均。}\label{fig:heldout}\par\endgroup\medskip
+\par\smallskip\begingroup\centering\captionof{table}{第 600 步的测试负对数似然与正向 KL 散度（每自旋，单位为 nat）}\label{tab:heldout}
+\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.25}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}\toprule
+$\beta$ & 样本数 & 单层损失 & 稠密损失 & 卷积损失 & 单层 KL & 稠密 KL & 卷积 KL\\\midrule
+0.2 & 64 & 0.71582 & 2.66217 & 1.96429 & 0.05037 & 1.98938 & 1.29649\\
+0.2 & 512 & 0.66971 & 0.80685 & 0.72267 & 0.00464 & 0.14181 & 0.05698\\
+0.2 & 4096 & 0.66546 & 0.67154 & 0.66953 & 5.72e-4 & 0.00657 & 0.00442\\
+\midrule
+0.4 & 64 & 0.60700 & 1.57275 & 1.43428 & 0.03984 & 1.00232 & 0.85874\\
+0.4 & 512 & 0.57090 & 0.69195 & 0.60976 & 0.00479 & 0.12568 & 0.04371\\
+0.4 & 4096 & 0.56657 & 0.57075 & 0.56840 & 5.24e-4 & 0.00490 & 0.00249\\
+\midrule
+0.6 & 64 & 0.45277 & 1.02050 & 0.88074 & 0.05369 & 0.62038 & 0.48151\\
+0.6 & 512 & 0.40296 & 0.47865 & 0.42638 & 0.00467 & 0.07859 & 0.02768\\
+0.6 & 4096 & 0.39911 & 0.40091 & 0.40069 & 6.92e-4 & 0.00254 & 0.00226\\
+\bottomrule\end{tabular*}\par\endgroup\medskip
+\par\medskip\noindent\textbf{过拟合的证据}\quad 在 $\beta=0.4$、64 个训练样本下，三层稠密网络第 50 至 600 步的训练损失从 0.5133 降至 0.4092，测试损失从 0.6315 升至 1.5727。四个种子平均仅见 48 种不同构型。模型继续提高已见样本的似然，可能给未见状态分配过低的概率。\par
+\par\medskip\noindent\textbf{样本量的作用}\quad 同温度下，样本数增至 4096 时三层稠密网络的总体 KL 从 1.00232 降至 0.00490。单层在 36 组配对中测试损失均低于两个三层模型。这里只比较固定训练终点，未对各结构分别选择早停步数。\par
+\par\medskip\noindent\textbf{指标的区别}\quad 测试损失含分布自身的熵，跨温度比较宜看扣除该项后的总体 KL。逐次结果还保留反向 KL 对应的变分差与总变差距离。\par
 \clearpage\phantomsection\pdfbookmark[1]{附录 C　问题三：独立去噪、联合去噪与神经网络后验}{pageC}
 \noindent{\large\bfseries 附录 C　问题三：独立去噪、联合去噪与神经网络后验}\label{app:C}\par\smallskip\hrule\medskip
 \par\smallskip\begingroup\centering\includegraphics[width=0.96\linewidth]{benchmarks/three-questions/denoising.pdf}\par\captionof{figure}{各去噪步数的终点总变差距离。实线对应精确后验，虚线为学习单点后验的四个种子均值。}\label{fig:joint}\par\endgroup\medskip
@@ -200,7 +223,33 @@ $D$ 为总变差距离；$\Delta e$ 和 $\Delta m$ 分别表示每自旋能量�
 \par\medskip\noindent\textbf{一步生成的反例}\quad 初始噪声与目标独立，强相关规则只恢复固定一条边的相关性。随机选边对十二条边取混合，终点总变差距离更低。\par
 \par\medskip\noindent\textbf{相同的 16 步}\quad 流匹配按后验协方差绝对值选边，相比逐位独立更新，总变差距离降低约 18.4\%，反向扩散降低约 18.0\%。随机选边的改善较小，说明联合更新的位置也会影响结果。流匹配的绝对磁化误差略升，分布改善并不保证每个物理量都更准。\par
 \par\medskip\noindent\textbf{相同的 17 毫秒预算}\quad 两种方法逐位更新 64 步只需 13.53 和 13.72 毫秒，距离分别为 0.00884 和 0.00949。强相关边更新 16 步已用去 16.46 和 16.68 毫秒，距离仍超过 0.03。\par
-\par\medskip\noindent\textbf{成本来自哪里？}\quad 当前实现先求出全部十二条邻边的双自旋边缘分布，再选择一条边。因此随机选边也要支付全边收缩的成本。若能直接预测少数候选边的相关性，应重新测量这一时间差。\par
+\par\medskip\noindent\textbf{成本来自哪里？}\quad 当前实现先求出全部十二条邻边的双自旋边缘分布，再选择一条边。因此随机选边也要支付全边收缩的成本。下一页以网络同时预测十二条边的相关性，重新测量推理成本。\par
+\clearpage\phantomsection\pdfbookmark[1]{C.3　预测边相关性能节省多少时间？}{pageC3}
+\noindent{\large\bfseries C.3　预测边相关性能节省多少时间？}\label{app:C3}\par\smallskip\hrule\medskip
+\noindent 同一批次对比五种方案。精确法按行收缩；网络法输出九个单点均值和十二个边乘积均值；混合法以精确均值配合网络预测的协方差。独立和联合分别记为 single 和 pair。\par\medskip
+\par\smallskip\begingroup\centering\includegraphics[width=1\linewidth]{benchmarks/extended/edge-cost.pdf}\par\captionof{figure}{横轴为生成 512 个构型的耗时，纵轴为总变差距离。每条线从左到右为 4、16、32、64 步，越靠近左下角越好。两轴均采用对数坐标。}\label{fig:edgecost}\par\endgroup\medskip
+\par\smallskip\begingroup\centering\captionof{table}{两种生成规则的总变差距离、跨种子标准差与中位耗时（毫秒）}\label{tab:edgecost}
+\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}\toprule
+方案 & 步数 & 流匹配 $D$ & 标准差 & 毫秒 & 扩散 $D$ & 标准差 & 毫秒\\\midrule
+精确独立 & 16 & 0.03715 & -- & 2.91 & 0.03972 & -- & 3.00\\
+精确独立 & 64 & 0.00884 & -- & 11.39 & 0.00949 & -- & 11.50\\
+\midrule
+精确联合 & 16 & 0.03029 & -- & 14.25 & 0.03256 & -- & 14.31\\
+精确联合 & 64 & 0.00729 & -- & 56.68 & 0.00786 & -- & 56.88\\
+\midrule
+网络独立 & 16 & 0.07034 & 0.01098 & 3.74 & 0.07237 & 0.01139 & 3.78\\
+网络独立 & 64 & 0.08490 & 0.00230 & 14.71 & 0.08571 & 0.00198 & 14.91\\
+\midrule
+网络联合 & 16 & 0.06858 & 0.01094 & 5.06 & 0.07057 & 0.01144 & 5.10\\
+网络联合 & 64 & 0.08295 & 0.00251 & 19.85 & 0.08377 & 0.00219 & 19.88\\
+\midrule
+混合联合 & 16 & 0.03476 & 0.00100 & 8.46 & 0.03691 & 9.90e-4 & 8.50\\
+混合联合 & 64 & 0.01215 & 2.80e-4 & 33.43 & 0.01270 & 2.90e-4 & 33.45\\
+\bottomrule\end{tabular*}\par\endgroup\medskip
+\par\medskip\noindent\textbf{计时口径}\quad 每个配置对四个种子各随机交错计时五次，共 800 次。耗时含预测、选边与抽样，不含训练和终点分布枚举。精确法的分布误差无训练变动，以短横线标示。与前页计时分批进行，比较使用本页重测的基线。\par
+\par\medskip\noindent\textbf{同一步数}\quad 16 步流匹配下，网络联合比精确联合少用约 64\% 时间，但总变差距离增至约 2.26 倍。保留精确单点均值后距离降至 0.03476。混合方案还需重新投影，不能把全部改善归因于单一误差项。\par
+\par\medskip\noindent\textbf{相同预算}\quad 以 17 毫秒为限，精确独立 64 步在两种规则下均达到 $D<0.01$。网络与混合方案的受测配置均未超过这一精度。\par
 \clearpage\phantomsection\pdfbookmark[1]{附录 D　原论文复现：Wu 等的周期铁磁方格}{pageD}
 \noindent{\large\bfseries 附录 D　原论文复现：Wu 等的周期铁磁方格}\label{app:D}\par\smallskip\hrule\medskip
 \noindent Wu 等的基准检验自由能精度，Chen 等的基准检验重叠的时间相关性。以下分别报告 40 个训练点和 276 条双复本链的结果。前者以精确解为准，后者与作者公开数据比较。\par\medskip

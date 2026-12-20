@@ -28,7 +28,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-本文研究 Ising 模型中的三个问题：自回归抽样与张量网络更新各在什么条件下更有效，加深网络能否降低变分误差，联合去噪能否节省计算时间。首先在周期方格与三维自旋玻璃上复算文献基准，再用可枚举格点隔离误差来源。九自旋方格上，当逆温度为 0.4 时，VAN 的自由能估计优于键维为 1 的张量方法。张量键维由 1 增至 2 使能量自关联时间从 4.075 降至 0.500，达到独立抽样极限。在 100 毫秒训练预算下，逆温度从 0.4 增至 0.6 时，单层与三层稠密网络的精度排序反转。离散流匹配和反向扩散中，联合更新一对强相关自旋能降低固定步数下的总变差距离，但在相近用时下，更多步逐位更新的误差更小。
+本文研究 Ising 模型中的三个问题：自回归抽样与张量网络更新各在什么条件下更有效，加深网络能否降低变分误差，联合去噪能否节省计算时间。首先在周期方格与三维自旋玻璃上复算文献基准，再用可枚举格点隔离误差来源。九自旋方格上，当逆温度为 0.4 时，VAN 的自由能估计优于键维为 1 的张量方法。张量键维由 1 增至 2 使能量自关联时间从 4.075 降至 0.500，达到独立抽样极限。在 100 毫秒训练预算下，逆温度从 0.4 增至 0.6 时，单层与三层稠密网络的精度排序反转。有限样本最大似然训练中则观察到深层网络过拟合。离散流匹配和反向扩散中，联合更新一对强相关自旋能降低固定步数下的总变差距离，但在相近用时下，更多步逐位更新的误差更小。学习边相关性缩短了联合更新的推理时间，同时引入预测误差。
 \end{abstract}
 \keywords{Ising 模型；变分自由能；张量网络；离散流匹配；反向扩散}
 \begin{multicols}{2}
@@ -37,9 +37,9 @@
 
 \noindent\textbf{问题一（第~\ref{sec:q1} 节）}\quad 分别在二维与小规模三维铁磁模型上，变分自回归网络（VAN）与张量网络蒙特卡洛（TNMCMC）哪一种能量自关联时间更短？计算时间接近时，哪一种自由能估计更准？
 
-\noindent\textbf{问题二（第~\ref{sec:q2} 节）}\quad 固定训练步数或用时后，增加隐藏层、引入掩码卷积能否降低变分误差？实验能否区分优化困难和过拟合？
+\noindent\textbf{问题二（第~\ref{sec:q2} 节）}\quad 固定训练步数或用时后，增加隐藏层、引入掩码卷积能否降低变分误差？改用有限平衡样本训练是否出现过拟合？
 
-\noindent\textbf{问题三（第~\ref{sec:q3} 节）}\quad 并行去噪时，若只允许联合抽取一对相邻自旋，按后验协方差选边能否比随机选边更准？计入选边成本后，它能否胜过逐位独立更新？
+\noindent\textbf{问题三（第~\ref{sec:q3} 节）}\quad 并行去噪时，若只允许联合抽取一对相邻自旋，按后验协方差选边能否比随机选边更准？计入选边成本后，它能否胜过逐位独立更新？学习边相关性能否降低代价？
 
 \subsection{自回归分解与自由能估计}
 Wu 等\cite{wu}将试探分布写成一系列归一化条件概率的乘积。这样既可计算给定构型的概率，又能直接抽取彼此独立的构型。样本独立性只对训练后的试探分布成立。若网络未能准确表示目标分布，增加评估样本量仍无法消除变分偏差。这一区别促使我们在问题一中分别测量自关联时间与自由能误差，在问题二中直接计算变分差。
@@ -185,7 +185,20 @@ VAN 的中、高档误差相同。将高档权重转为双精度，按全部构�
 
 $\beta=0.6$ 时，100 毫秒下单层与三层稠密的误差分别为 $9.78\times10^{-4}$ 和 $6.24\times10^{-5}$，详见附录 B 表~\ref{tab:arch}。按种子配对，四次在 $\beta=0.4$ 均为单层更准，在 $\beta=0.6$ 均为三层稠密更准。降温增强了自旋相关性，隐藏层可以组合多个已知自旋的信息，这可能解释三层稠密网络的优势。但改变层数也改变了参数量，600 步还未必收敛，不能由此断定单层达到表达能力上限。卷积在这个小格点上共享局部权重，开边界处可见邻域不同，且每步开销较高。其劣势不能直接外推到大格点或 GPU。
 
-这里的训练目标已经覆盖全部状态，未划分有限的训练集和测试集。因此误差反映当前参数化和优化预算下的拟合程度，不能据此诊断样本过拟合。后续可在独立的平衡样本上训练，再用已知的精确分布检验泛化误差。
+\subsection{有限平衡样本下的泛化检验}
+前述精确求和消除了训练集的抽样波动。为了单独观察过拟合，我们保留相同架构、温度和四个种子，从 $p_\beta$ 有放回抽取 $n=64,512,4096$ 个构型，以全批量 Adam 最小化每自旋负对数似然
+\[
+ \widehat L_n=-\frac{1}{9n}\sum_{j=1}^n\log q_\theta(x^{(j)}).
+\]
+学习率为 0.01，固定训练 600 步。相同构型按出现次数加权，对条件概率在对数域求值。独立测试集包含 8192 个构型，允许与训练集偶然重复，未用于更新参数或选择步数。
+
+记 $S(p)=-\sum_xp(x)\log p(x)$。给定训练后的模型，测试损失的期望为
+\[
+ L=\frac{S(p_\beta)+D_{\rm KL}(p_\beta\Vert q_\theta)}9.
+\]
+对 512 个状态精确求和可得总体风险。这里的正向 KL 对遗漏有正概率的构型尤其敏感，与变分训练的反向 KL 方向相反。两组实验同时改变了目标函数和数据来源，不能直接把排序变化全部归因于样本量。
+
+附录 B 图~\ref{fig:heldout} 显示，$\beta=0.4$、$n=64$ 时，三层稠密网络从第 50 步训练到第 600 步，训练损失下降约 0.104，测试损失却上升约 0.941。增加样本量后这一差距缩小。表~\ref{tab:heldout} 中单层网络在九个温度与样本量组合上均取得最低的平均测试损失。不过在 $\beta=0.4$、$n=64$ 时，卷积网络第 50 步的平均测试损失为 0.58441，低于单层的 0.60659，第 600 步却升至 1.43428。固定终点的排名因此不能代表每个训练阶段。若以早停比较架构，应另设验证集。
 
 \section{问题三：联合去噪能否降低生成成本？}\label{sec:q3}
 \subsection{从逐位采样到并行去噪}
@@ -254,16 +267,29 @@ $(1-t/u)(1-u x_i y_i)/[2(1+t x_i y_i)]$。对目标位的后验取平均，得�
 
 附录 C 图~\ref{fig:tradeoff} 与表~\ref{tab:cost3} 给出从噪声生成 512 个样本的时间，包括行收缩、选边与抽样，排除精确分布评估。四次运行取中位数。随机选边与最大协方差选边共用全边收缩实现，均计算所有边的双自旋边缘分布。以 17 毫秒为比较截面，按计时中位数筛选已测配置。两种生成方法均可完成 64 步独立更新，距离都小于 0.01。相比之下，16 步强相关边更新的距离都超过 0.03。此预算只比较当前实现和已测步数，四次计时的中位数不保证单次运行总能满足时限。
 
-使用学习到的单点后验后，流匹配从 16 步增至 64 步，距离仅由 0.07494 降至 0.07349；反向扩散由 0.07707 降至 0.07395。64 步的跨种子标准差分别为 0.01286 和 0.01290。因两种规则共用网络，应在同种子内比较。64 步时扩散减流匹配的距离差在四次中均为正，均值为 0.000466，样本标准差为 0.000188。差值小于改用精确后验所带来的变化。四次重复不足以确立普遍排序。下一步可让网络同时预测边相关性，检查节省的收缩时间能否抵偿预测误差。
+使用学习到的单点后验后，流匹配从 16 步增至 64 步，距离仅由 0.07494 降至 0.07349；反向扩散由 0.07707 降至 0.07395。64 步的跨种子标准差分别为 0.01286 和 0.01290。因两种规则共用网络，应在同种子内比较。64 步时扩散减流匹配的距离差在四次中均为正，均值为 0.000466，样本标准差为 0.000188。差值小于改用精确后验所带来的变化。四次重复不足以确立普遍排序。
+
+\subsection{用网络预测边相关性}
+为减少逐步收缩的开销，我们重新训练共享网络，将九维输出扩为 21 维。除 $X_i$ 外，训练目标还包括十二个相邻乘积 $X_iX_j$。沿用两层 64 单元的隐藏层、时间采样和优化器设置，对 21 个输出取均方误差。四个种子各训练 3000 步，平均训练时间 1.70 秒。利用整体翻转对称性，单点预测取奇部并将绝对值限制在 $1-10^{-7}$ 以内，乘积预测取偶部。
+
+令预测的均值为 $m_i,m_j$，乘积均值为 $h_{ij}$。为使四种联合取值的概率非负，将 $h_{ij}$ 截至区间
+\[
+ [\,|m_i+m_j|-1,\ 1-|m_i-m_j|\,],
+\]
+再减去 $m_i m_j$ 得到预测协方差。此约束由四个概率 $(1+s m_i+r m_j+sr h_{ij})/4$ 非负得到，$s,r=\pm1$。它保证每条候选边可单独抽样，未要求所有预测边同时对应同一个全局联合分布。
+
+在同一网络上分别测试逐位更新和最大协方差选边。另设混合对照，按行收缩求精确单点均值，保留网络协方差并按新边缘重新投影。各方法均对所有状态传播转移概率，推理耗时另行实测（附录 C 图~\ref{fig:edgecost}）。
+
+以 16 步流匹配为例，网络内部改用联合更新使四个种子的总变差距离均下降，均值由 0.07034 降至 0.06858。与精确联合相比，用时从 14.25 降至 5.06 毫秒，距离却从 0.03029 升至 0.06858。混合对照把距离降回 0.03476，表明单点预测精度也直接制约联合更新的收益。网络联合增至 64 步后距离反升至 0.08295，增加步数无法保证抵消预测误差。这里的时间只衡量训练完成后的批量推理。
 
 \section{结论与局限}
 周期方格上，40 个训练点有 39 个自由能相对误差低于 $0.1\%$。自旋玻璃中，双层更新比局域更新所需的去相关轮数少，实际耗时却更长。对三个问题的进一步检验表明，选择方法时需同时考察误差来源和每次更新的成本。
 
 \textbf{问题一：采样。} 在 $\beta=0.4$ 的二维和三维正式预算对照中，VAN 比键维 1 的切片法具有更短的能量自关联时间和更小的自由能误差。二维整格提议将键维从 1 提高至 2 后，能量自关联时间由 4.075 降至 0.500，但热力学积分仍有网格误差。
 
-\textbf{问题二：结构。} 在 100 毫秒内，$\beta=0.4$ 时单层网络更准，$\beta=0.6$ 时三层稠密网络更准。训练目标覆盖全部构型，现有实验不能判定有限样本过拟合。
+\textbf{问题二：结构。} 在 100 毫秒内，$\beta=0.4$ 时单层网络更准，$\beta=0.6$ 时三层稠密网络更准。有限样本最大似然实验中，深层网络可能继续降低训练损失而牺牲泛化精度，单层在本批固定终点的测试损失最低。
 
-\textbf{问题三：去噪。} 固定 16 步时，强相关选边优于随机选边和独立更新，但一步生成时随机选边更准。给定 17 毫秒时，逐位更新可完成 64 步，误差更小。若希望联合更新在相同时间内占优，关键在于降低估计边相关性的代价。
+\textbf{问题三：去噪。} 固定 16 步时，强相关选边优于随机选边和独立更新，但一步生成时随机选边更准。给定 17 毫秒时，逐位更新可完成 64 步，误差更小。网络预测节省了联合更新的推理时间，但精度损失使其在本批预算下仍未超过精确逐位更新。
 
 小格点允许精确拆分误差，却不足以确定临界慢化的尺寸标度。更大系统上的比较还需增加独立无序样本和训练种子，并检验结果对链长及截窗的敏感性。
 \begin{thebibliography}{6}
@@ -287,7 +313,7 @@ $(1-t/u)(1-u x_i y_i)/[2(1+t x_i y_i)]$。对目标位的后验取平均，得�
 \Maketitle
 
 \begin{enabstract}
-We examine three questions about Ising sampling. First, how do autoregressive sampling and tensor-network proposals compare in accuracy and autocorrelation time? On a nine-spin lattice at inverse temperature 0.4, the autoregressive estimate of free energy is more accurate at similar cost than thermodynamic integration with bond dimension one. Increasing the bond dimension to two reduces the energy autocorrelation time from 4.075 to 0.500 sweeps. Second, does depth improve accuracy? At a fixed training time of 100 ms, the ranking of shallow and deep dense networks reverses as inverse temperature increases from 0.4 to 0.6. Third, does joint denoising save time? Selecting the most correlated edge outperforms random selection at 16 steps but underperforms it at one step. At comparable cost, 64 independent updates yield lower total variation than 16 joint updates. Separate benchmarks on a periodic lattice and a spin glass illustrate the distinction between statistical efficiency and elapsed time.
+We examine three questions about Ising sampling. First, how do autoregressive sampling and tensor-network proposals compare in accuracy and autocorrelation time? On a nine-spin lattice at inverse temperature 0.4, the autoregressive estimate of free energy is more accurate at similar cost than thermodynamic integration with bond dimension one. Increasing the bond dimension to two reduces the energy autocorrelation time from 4.075 to 0.500 sweeps. Second, does depth improve accuracy? At a fixed training time of 100 ms, the ranking of shallow and deep dense networks reverses as inverse temperature increases from 0.4 to 0.6. With finite training sets, deeper models overfit under maximum likelihood. Third, does joint denoising save time? Selecting the most correlated edge outperforms random selection at 16 steps but underperforms it at one step. At comparable cost, 64 independent updates yield lower total variation than 16 joint updates. Predicting pair correlations reduces runtime at the cost of accuracy. Separate benchmarks on a periodic lattice and a spin glass illustrate the distinction between statistical efficiency and elapsed time.
 \end{enabstract}
 \enkeywords{Ising model, variational sampling, discrete flow matching, diffusion}
 
@@ -324,6 +350,6 @@ bash scripts/three_questions.sh
 \subsection*{数据索引}
 主实验目录为 \texttt{benchmarks/three-questions/}。问题一的 \texttt{study/per-run.csv} 记录各次能量、自由能、时间和误差分量。问题二的 \texttt{architecture/curves.csv} 含 36 次训练从第 0 步到第 600 步的 21636 行。问题三的 \texttt{paths/paths.csv} 含 84 条误差记录，\texttt{paths/timings.csv} 含 240 次计时。表中数值按显示精度舍入，统计计算使用原始数值。
 
-附录 D 的 \texttt{report-data/long/} 目录收录四种网络的独立评估、276 条链的逐链统计、跨无序均值与论文参考值。完整实现见 \texttt{experiments/} 和 \texttt{scripts/papers/}。
+\texttt{benchmarks/extended/} 收录有限样本训练轨迹、预测边相关性的分布误差及逐次计时。附录 D 的 \texttt{report-data/long/} 目录收录四种网络的独立评估、276 条链的逐链统计、跨无序均值与论文参考值。完整实现见 \texttt{experiments/} 和 \texttt{scripts/papers/}。
 \end{codepage}
 \end{document}
