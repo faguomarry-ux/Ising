@@ -16,17 +16,15 @@
 
 ## 报告与数据索引
 
-正文、参考文献和英文摘要共 7 页。17 张实验图及各组结果集中在附录，完整代码和逐步记录可从下表进入。
+正文、参考文献和英文摘要共 7 页。第 3 节报告原尺寸复现，第 4–6 节分别回答采样、网络结构与联合去噪三个问题。附录收录 8 幅实验图、关键结果表和代码节选。逐次运行数据可通过下表查阅。
 
 | 附录 | PDF 页码 | 实验记录与代码 |
 | --- | --- | --- |
-| A | 8–10 | [采样预算、精确转移核与积分误差](benchmarks/three-questions/study/) |
-| B | 11–12 | [36 次独立训练的逐步记录](benchmarks/three-questions/architecture/curves.csv) |
-| C | 13–16 | [84 组去噪配置及 240 次计时](benchmarks/three-questions/paths/) |
-| D | 17–19 | [Wu 和 Chen 的完整结果及参考值](report-data/long/) |
-| E | 20–23 | [Windows CPU](benchmarks/budget-study-v1/) 与 [Linux GPU](benchmarks/server-2026-12-12/study/) 预算实验 |
-| F | 24–26 | [小格点校验与短链测试](report-data/early/) |
-| G | 27–28 | [中英双语实验代码](experiments/)与[部署和批量运行脚本](scripts/) |
+| A | 8–9 | [采样预算、精确转移核与积分误差](benchmarks/three-questions/study/) |
+| B | 10 | [36 次独立训练的逐步记录](benchmarks/three-questions/architecture/curves.csv) |
+| C | 11–12 | [84 组去噪配置及 240 次计时](benchmarks/three-questions/paths/) |
+| D | 13–15 | [Wu 和 Chen 的完整结果及参考值](report-data/long/) |
+| E | 16–17 | [实验代码](experiments/)与[部署和批量运行脚本](scripts/) |
 
 在仓库根目录运行 `latexmk -lualatex document.tex` 即可用归档数据编译报告，需安装支持中文的 TeX 发行版。附录已生成，编译无需重新训练。更新归档数据后，可用 `python -X utf8 report-data/build.py` 重新生成附录，再核对正文引用的数值和页码。
 
