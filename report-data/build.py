@@ -75,7 +75,7 @@ def runs(p,key,title):
     w(r'科学记数法中 $a\mathrm{e}{-}k$ 表示 $a\times10^{-k}$。表中显示值已舍入，完整能量、自由能、接受率和误差分解见同批次的 \texttt{per-run.csv}。')
 
 w(r'\begingroup\setlength{\parindent}{0pt}\setlength{\parskip}{2pt}\small')
-page('A','附录 A　问题一：采样效率与误差',r'主实验使用 Linux 单线程 CPU。附录 B（第~\pageref{app:B} 页）给出架构实验，C（第~\pageref{app:C} 页）给出去噪实验，D（第~\pageref{app:D} 页）收录两篇原论文的阶段复现，E（第~\pageref{app:E} 页）比较设备，F（第~\pageref{app:F} 页）列出初验，G（第~\pageref{app:G} 页）提供代码和复现命令。')
+page('A','附录 A　问题一：采样效率与误差',r'主实验使用 Linux 单线程 CPU。附录 B（第~\pageref{app:B} 页）给出架构实验，C（第~\pageref{app:C} 页）给出去噪实验，D（第~\pageref{app:D} 页）收录两篇原论文的完整复现，E（第~\pageref{app:E} 页）比较设备，F（第~\pageref{app:F} 页）列出初验，G（第~\pageref{app:G} 页）提供代码和复现命令。')
 graphs(base/'study','主实验：','')
 runs(base/'study','A2','A.2　Linux CPU 各温度、预算与随机种子')
 page('A3','A.3　精确转移核、预热与热力学积分',r'九自旋方格有 512 个构型。M1、M2 分别为键维 1、2 的独立提议 MH，L 为每轮九次随机尝试的局域 Metropolis。U、P 分别表示均匀初态与全正初态，数字表示预热轮数。各距离均为总变差距离。')
@@ -141,28 +141,43 @@ w(r'比较同一种子的相同步数可固定去噪网络的参数。不同种�
 wu=data(long/'wu_summary.csv')
 chains=data(long/'chains.csv')
 stamp=(long/'timestamp.txt').read_text().strip()
-page('D','附录 D　原论文复现：Wu 等的周期铁磁方格',fr'截至 {stamp}（北京时间），Wu 已完成 {len(wu)}/40 个训练点，Chen 已完成 {len(chains)}/276 条链。以下仅列已完成的结果。长期任务与问题一的同模型对照分开统计。')
-fig(long/'wu.pdf',r'Wu 等图 2(a) 的阶段复算。左侧放大 $\beta\geq0.38$ 区间，右侧展示相对误差。','wu',1)
-table('周期方格的独立评估与训练期最低百步滑动均值',r'模型|$\beta$|估计值|标准误|精确值|相对误差（\%）|百步最低均值',
-      [[r['model'],r['beta'],*vals(r,'f se exact',7),num(float(r['relative_error'])*100,6),num(r['min_training_100'],7)] for r in wu],'wueval')
-table('十个温度的解析与近似参考值',r'$\beta$|有限周期格精确值|朴素平均场|Bethe 近似',
- [[r['beta'],*vals(r,'exact nmf bethe',7)] for r in data(long/'wu_reference.csv')],'wuref')
-w(r'每个点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。独立抽取 4000 个样本，标准误仅描述固定权重后的抽样误差。平均场与 Bethe 曲线为均匀自洽解。')
+page('D','附录 D　原论文复现：Wu 等的周期铁磁方格',fr'{stamp}（北京时间）完成汇总。Wu 的 {len(wu)}/40 个训练点与 Chen 的 {len(chains)}/276 条双复本链全部完成。两项实验采用各自的物理模型，与附录 A 分开比较。')
+fig(long/'wu.pdf',r'Wu 等图 2(a) 的复算。左图放大 $\beta\geq0.38$ 区间，右图给出全部温度的绝对相对误差。','wu',1)
+models=['made3','made6','conv3','conv6']
+errors={(r['model'],float(r['beta'])):100*float(r['relative_error']) for r in wu}
+refs=data(long/'wu_reference.csv')
+rows=[]
+for r in refs:
+    b=float(r['beta'])
+    rows.append([r['beta'],num(r['exact'],6),*[f'{errors[m,b]:.6f}' for m in models]])
+for name,op in [('均值',mean),('最大值',max)]:
+    rows.append([name,'--',*[f"{op(errors[m,float(r['beta'])] for r in refs):.6f}" for m in models]])
+table('每自旋精确自由能与四种网络的绝对相对误差（百分数）',
+      r'$\beta$|精确值|MADE3|MADE6|Conv3|Conv6',rows,'wueval',0,1.18)
+w(r'每点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。固定权重后独立抽取 4000 个样本。40 点中有 39 点误差低于 $0.1\%$。Conv3 在 7 个温度上误差最小，MADE6 的最大误差最低。单个种子不足以判定深度的普遍收益。\par\smallskip')
+w(r'在 $\beta=0.4$，MADE6 的每自旋自由能为 $-2.198566$，误差为 $0.04250\%$，均匀场 NMF 和 Bethe 的误差分别为 $3.7665\%$ 和 $1.5534\%$。在 $\beta=1$，Conv6 的 4000 个评估值完全相同，样本标准误为零，仍有 $0.01739\%$ 的偏差。仅凭这些数值无法判断构型覆盖程度。')
 page('D2','D.2　Chen 等的三维 EA 自旋玻璃',r'采用 $8^3$ 开边界、等概率正负键。M、T1、T2 分别表示局域 Metropolis、单层和双层 TNMCMC。两种张量算法均取 $\chi=4$。每个无序实例用两个独立复本观测 $\lvert q\rvert$。')
-fig(long/'chen.pdf','Chen 等图 2(a) 的阶段复算。虚线为作者公开的参考数据，点为本次完成链的均值。','chen',1)
+fig(long/'chen.pdf','Chen 等图 2(a) 的复算。虚线为作者参考值，实心点为本次 12 个无序实例的均值。','chen',1)
 layer=['M','T1','T2']
-table('已完成的全部双复本链及截窗敏感性',r'法|$\beta$|无序种子|生产轮数|$\tau_6$|$\tau_{10}$|毫秒/轮|$\tau_6 t_s$/秒|接受率|前半均值|后半均值',
-      [[layer[int(r['layers'])],r['beta'],r['disorder'],r['production'],*vals(r,'tau6 tau10',2),num(float(r['seconds_per_sweep'])*1e3,3),*vals(r,'tau6_seconds accept qabs_first qabs_last')] for r in chains],'chen',0,1.15)
-w(r'$\tau_6$ 与 $\tau_{10}$ 采用两种自洽截窗倍数，前后半均值是生产阶段的平均绝对重叠。局域更新没有记录接受率，以短横线表示。各点目前只有一个无序实例，不能估计跨无序的标准误。')
-page('D3','D.3　自旋玻璃的参考值、计划与完成情况','参考自关联时间和误差来自作者公开的补充图 S7 中 L=8 的数据。参考每轮耗时来自图 2(a) 的时间表。两者与本次独立运行的结果分列；空缺项表示尚未完成。')
-done={(r['layers'],float(r['beta'])):r for r in data(long/'chen_summary.csv')}
+done={(int(r['layers']),float(r['beta'])):r for r in data(long/'chen_summary.csv')}
+rows=[]
+for b in sorted({b for z,b in done}):
+    rows.append([f'{b:.2f}',*[num(done.get((z,b),{}).get(k),n) for k,n in [('tau6',2),('tau6_seconds',4)] for z in range(3)]])
+table(r'积分自关联时间 $\tau_6$（轮）与逐链计算后取均值的成本 $\tau_6 t_s$（秒）',
+      r'$\beta$|M（轮）|T1（轮）|T2（轮）|M（秒）|T1（秒）|T2（秒）',rows,'chen',0,1.2)
+w(r'按温度与无序种子配对，T2 在与 M 共同测试的 60 对中均以更少轮数去相关，实际成本却均高于 M。$\beta=1$ 时 M 和 T2 每轮分别耗时 0.0471 和 38.85 毫秒，T2 的平均自关联时间缩短至 M 的 $1/44.7$，平均成本仍为 M 的 18.5 倍。$\beta>1$ 未运行 M，表中以短横线标出。\par\smallskip')
+w(r'T2 对 T1 的 108 对比较中，107 对的自关联时间更短，106 对的实际成本更低。$\beta=1.2$ 时 T1 和 T2 的平均成本分别为 182.72 和 16.21 秒。同一无序实例在多个温度下重复使用，配对计数仅描述本批结果。')
+page('D3','D.3　自旋玻璃的参考值与统计误差',r'参考自关联时间及误差取自作者补充图 S7 的 $L=8$ 数据，图 2(a) 的参考每轮耗时依次为 1、22、39.5 毫秒。本次各组取无序种子 17 至 28，标准误按 12 个实例的样本标准差除以 $\sqrt{12}$ 计算。')
 rows=[]
 for r in data(long/'reference.csv'):
-    z=int(r['layers']); n=int(r['sweeps'])
-    v=done.get((str(z),float(r['beta'])))
-    rows.append([layer[z],r['beta'],*vals(r,'tau error',2),[1,22,39.5][z],n//10,n,v['disorders'] if v else '0',num(v['tau6'],2) if v else '--'])
-table('三种方法共 23 个温度组合，每个组合计划 12 个无序实例',r'法|$\beta$|参考 $\tau$|参考误差|参考毫秒/轮|预热|生产|已完成|本次 $\tau_6$',rows,'plan',0,1.32)
-w(r'无序种子取 17 至 28。原文逐点预热和生产预算未完全给出。本次生产链长按约 $100\tau$ 取整，至少一万轮，另加 10\% 预热。每轮沿一个轴访问所有单层或相邻双层，轮间轮换轴向。接受判定采用完整能量差与新旧切片的对数提议概率，未混入附加的局域扫描。每轮耗时包含两个复本，与论文的硬件和实现存在差异。')
+    z=int(r['layers'])
+    v=done[z,float(r['beta'])]
+    rows.append([layer[z],r['beta'],r['sweeps'],*vals(r,'tau error',2),*vals(v,'tau6 tau6_sem tau10',2)])
+table('23 组双复本链的生产轮数及两种自洽截窗估计（单位均为轮）',
+      r'法|$\beta$|生产轮数|参考 $\tau$|参考误差|本次 $\tau_6$|标准误|本次 $\tau_{10}$',rows,'plan',0,1.24)
+w(r'原文逐点预算未完全给出。本次生产链长约为参考 $\tau$ 的 100 倍，至少一万轮，另加 10\% 预热。张量更新轮换三轴，沿选定轴遍历单层或相邻双层，以完整能量差和正反提议概率校正，未加入作者程序的额外局域扫描。计时包含两个复本。\par\smallskip')
+w(r'$\tau_6$ 与 $\tau_{10}$ 分别取 6 和 10 倍自洽截窗。T1 在 $\beta=0.80$ 的种子 25 无法确定后一窗口，该组不报 $\tau_{10}$ 均值。其余 275 条链中有 44 条满足 $\lvert\tau_{10}/\tau_6-1\rvert>20\%$。逐链估计及前后半链均值见 \texttt{report-data/long/chains.csv}。\par\smallskip')
+w(r'在 $\beta=1$，M 的参考自关联时间约为本次的 9.1 倍。三种算法的自关联时间排序与参考一致，但绝对值仍有明显差距。有限无序样本、截窗敏感性和更新细节限制定量比较，跨硬件耗时也不能直接换算。')
 for key,p,name in [('E',Path('benchmarks/budget-study-v1'),'Windows CPU'),('E3',Path('benchmarks/server-2026-12-12/study'),'Linux GPU')]:
     page(key,('附录 E　早期预算复现：' if key=='E' else 'E.3　早期预算复现：')+name,
          'Windows 使用 Ryzen 5 6600H 单线程，Linux GPU 使用 RTX 5090 D v2。两批均沿用相同的尺寸、温度、训练步数及种子。图表按设备分别保留，正文的主要计时来自附录 A。')

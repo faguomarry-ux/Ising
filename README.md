@@ -1,10 +1,10 @@
 # Ising 模型的采样效率、网络结构与联合去噪
 
-[阅读完整报告（PDF）](document.pdf) · [正文源码](document.tex) · [附录源码](report-data/appendix.tex) · [主实验数据](benchmarks/three-questions/) · [论文复现快照](report-data/long/)
+[阅读完整报告（PDF）](document.pdf) · [正文源码](document.tex) · [附录源码](report-data/appendix.tex) · [主实验数据](benchmarks/three-questions/) · [论文复现数据](report-data/long/)
 
 怎样在有限计算时间内生成既符合能量分布、又保留空间相关性的 Ising 自旋构型？我们依次比较采样算法、网络结构和去噪时的联合更新。问题三将离散流匹配（Discrete Flow Matching）与反向扩散放在同一条概率路径上，分别考察固定步数和固定时间下的误差。
 
-**三组主实验均已完成。** 两篇论文图 2(a) 的大规模复现仍在进行。报告采用北京时间 2026-12-12 13:27 的快照，Wu 已完成 9/40 个训练点，Chen 已完成 15/276 条双复本链。下表结论来自小格点主实验，跨硬件、跨批次的耗时应分开解读。
+**三组主实验和两篇论文图 2(a) 的计划任务均已完成。** [完整复现结果](#两篇论文图-2a-的完整结果)中，Wu 的 40 个训练点有 39 个自由能相对误差低于 0.1%。Chen 的 276 条链显示，双层更新能显著减少去相关所需轮数，但在与 Metropolis 共同测试的 60 对样本上均更耗时。下表单列小格点主实验。
 
 ## 三个问题与主要发现
 
@@ -23,7 +23,7 @@
 | A | 8–10 | [采样预算、精确转移核与积分误差](benchmarks/three-questions/study/) |
 | B | 11–12 | [36 次独立训练的逐步记录](benchmarks/three-questions/architecture/curves.csv) |
 | C | 13–16 | [84 组去噪配置及 240 次计时](benchmarks/three-questions/paths/) |
-| D | 17–19 | [Wu 和 Chen 的阶段结果及参考值](report-data/long/) |
+| D | 17–19 | [Wu 和 Chen 的完整结果及参考值](report-data/long/) |
 | E | 20–23 | [Windows CPU](benchmarks/budget-study-v1/) 与 [Linux GPU](benchmarks/server-2026-12-12/study/) 预算实验 |
 | F | 24–26 | [小格点校验与短链测试](report-data/early/) |
 | G | 27–28 | [中英双语实验代码](experiments/)与[部署和批量运行脚本](scripts/) |
@@ -103,15 +103,15 @@ bash scripts/three_questions.sh
 [单点基准](experiments/flow_study.py) · [行收缩与神经网络](experiments/denoise_study.py) · [生成计时](experiments/denoise_timing.py) · [逐次误差](benchmarks/three-questions/paths/paths.csv) · [240 次计时](benchmarks/three-questions/paths/timings.csv) · [汇总](benchmarks/three-questions/denoise-summary.csv) · [矢量图](benchmarks/three-questions/denoising.pdf)
 
 
-## 早期 GPU 基准与原论文复现（2026-12-12）
+## 早期 GPU 基准与原论文复现（2026-12-12 至 12-15）
 
-此批次使用 Linux x86_64、RTX 5090 D v2、Python 3.12.14、PyTorch 2.10.0+cu128 和 Julia 1.11.7。原始训练与采样基于提交 `083962a`。课程预算实验已完成，两篇论文图 2(a) 的结果为 **13:27（北京时间）的阶段快照**。GitHub 上的图表随提交更新。
+此批次使用 Linux x86_64、RTX 5090 D v2、Python 3.12.14、PyTorch 2.10.0+cu128 和 Julia 1.11.7。原始训练与采样基于提交 `083962a`。最终汇总时间为北京时间 2026-12-15 07:37。报告附录 D 和下表使用 [完整周期归档](report-data/long/)。
 
 | 实验 | 已完成 | 数据与图表 |
 | --- | --- | --- |
 | 课程预算实验 | 16/16 组，176 条记录，44 组汇总 | [逐次记录](benchmarks/server-2026-12-12/study/per-run.csv) · [汇总](benchmarks/server-2026-12-12/study/aggregate.csv) · [CPU 与 GPU 对照](benchmarks/server-2026-12-12/comparison.csv) |
-| Wu，16×16 周期铁磁 Ising | 9/40 个训练点 | [独立评估](report-data/long/wu_summary.csv) · [精确值与近似](report-data/long/wu_reference.csv) · [PDF](report-data/long/wu.pdf) |
-| Chen，8³ EA 自旋玻璃 | 15/276 条双复本链 | [逐链结果](report-data/long/chains.csv) · [跨无序汇总](report-data/long/chen_summary.csv) · [PDF](report-data/long/chen.pdf) |
+| Wu，16×16 周期铁磁 Ising | 40/40 个训练点 | [独立评估](report-data/long/wu_summary.csv) · [精确值与近似](report-data/long/wu_reference.csv) · [PDF](report-data/long/wu.pdf) |
+| Chen，8³ EA 自旋玻璃 | 276/276 条双复本链 | [逐链结果](report-data/long/chains.csv) · [跨无序汇总](report-data/long/chen_summary.csv) · [PDF](report-data/long/chen.pdf) |
 
 ### 课程实验的 CPU 与 GPU 对照
 
@@ -124,17 +124,50 @@ bash scripts/three_questions.sh
 
 两次运行的[精确转移核](benchmarks/server-2026-12-12/study/exact-kernel.csv)各数值最大差异约为 8×10⁻¹⁵，[积分网格](benchmarks/server-2026-12-12/study/integration.csv)数值一致。跨设备的随机样本会变化，以上耗时仅适用于本组硬件和预算。[温度与自关联](benchmarks/server-2026-12-12/study/sampling-tau.pdf) · [计算成本](benchmarks/server-2026-12-12/study/sampling-cost.pdf) · [二维与三维](benchmarks/server-2026-12-12/study/dimensions.pdf)
 
-### 两篇论文图 2(a) 的阶段结果
+### 两篇论文图 2(a) 的完整结果
 
-**Wu 等。** 采用[作者训练脚本](https://github.com/wdphy16/stat-mech-van/blob/e4a9400b17342a78cfc32e70165dd74da2bdfab1/src_ising/reproduce.sh)中的四个网络和十个温度，种子取 42。已完成的 9 个点均来自 MADE3，β 从 0.1 到 0.9，间隔 0.1。其他网络尚无可供横向比较的结果。以 β=0.4 为例，第 0 至 10000 步训练后，4000 个独立评估样本给出每自旋自由能 −2.197805，标准误 0.000093，精确值 −2.199500，相对误差 0.0771%。图中每个网络单独显示，左图放大 β≥0.38 的区域，右图包含全部温度。NMF 和 Bethe 由均匀场自洽方程计算。
+#### Wu 等 · 自由能精度
+
+采用[作者训练脚本](https://github.com/wdphy16/stat-mech-van/blob/e4a9400b17342a78cfc32e70165dd74da2bdfab1/src_ising/reproduce.sh)中的四个网络和十个温度，在 16×16 周期方格上固定种子 42，批量 1000，训练步号 0 至 10000。固定权重后每点独立评估 4000 个样本。下表对十个逆温度等权统计每自旋自由能的绝对相对误差。
+
+| 网络 | 平均误差 | 最大误差 | β=0.4 的误差 |
+| --- | ---: | ---: | ---: |
+| Conv3 | 0.01253% | 0.07662% | 0.07662% |
+| MADE6 | 0.01508% | 0.04250% | 0.04250% |
+| MADE3 | 0.02863% | 0.07707% | 0.07707% |
+| Conv6 | 0.03810% | 0.16572% | 0.06793% |
+
+**Conv3 在 7 个温度上误差最低，MADE6 的最大误差最小。** β=0.4 时，MADE6 估计为 −2.198566，精确值为 −2.199500，均匀场 NMF 和 Bethe 的误差分别为 3.7665% 和 1.5534%。单种子实验无法确定加深网络的普遍效果。
+
+Conv6 在 β=1.0 的 4000 个评估值完全相同，标准误为零，但相对误差仍为 0.01739%。仅凭自由能估计无法判定构型覆盖是否充分。左图放大 β≥0.38 的区间，右图覆盖全部温度。
 
 ![Wu 自由能和相对误差](report-data/long/wu.png)
 
-**Chen 等。** [作者数据](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/figure_data)中图 2(a) 的表列出了每轮耗时，参考自关联时间取自补充图 S7 的 L=8 行。虚线表示作者参考值，实心点表示本次已完成链的均值。快照中每个已完成组合只有 1 个无序样本，无法估计跨无序标准误，暂不能据此判断算法优劣。两组耗时来自不同硬件与实现。
+#### Chen 等 · 去相关轮数与计算成本
+
+8³ 开边界 EA 自旋玻璃共测试 23 组方法与温度组合，每组使用相同的 12 个无序种子（17–28）。M、T1、T2 分别表示 Metropolis、TNMCMC-1 和 TNMCMC-2。前半表给出绝对重叠的积分自关联时间 τ₆，后半表给出逐链计算 τ₆ × 每轮耗时后得到的跨无序均值。横线表示超出 M 的测试范围。
+
+| β | M（轮） | T1（轮） | T2（轮） | M（秒） | T1（秒） | T2（秒） |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.80 | 506.96 | 274.68 | 25.53 | 0.0246 | 5.1161 | 0.9971 |
+| 0.85 | 855.03 | 333.39 | 53.10 | 0.0412 | 6.2981 | 2.0741 |
+| 0.90 | 1604.58 | 526.06 | 64.02 | 0.0765 | 9.8838 | 2.4965 |
+| 0.95 | 2528.04 | 898.21 | 84.74 | 0.1193 | 17.0219 | 3.3414 |
+| 1.00 | 4738.22 | 1108.53 | 105.92 | 0.2227 | 20.6513 | 4.1260 |
+| 1.05 | — | 1960.95 | 141.37 | — | 37.3407 | 5.4469 |
+| 1.10 | — | 2771.82 | 234.83 | — | 52.9516 | 9.0594 |
+| 1.15 | — | 4754.05 | 291.41 | — | 90.7347 | 11.2567 |
+| 1.20 | — | 9585.58 | 425.16 | — | 182.7236 | 16.2120 |
+
+**双层更新减少了去相关所需轮数，实际收益取决于每轮成本。** 按温度和无序种子配对，T2 对 M 的 60 对比较中，全部轮数更少、耗时更高。β=1.0 时，M 和 T2 每轮分别耗时 0.0471 和 38.85 毫秒。按组均值计算，T2 的自关联时间约为 M 的 1/44.7，去相关成本却为 M 的 18.5 倍。与 T1 相比，T2 在 108 对中有 107 对轮数更少、106 对成本更低。不同温度复用了无序样本，配对计数仅描述本批实验。
 
 ![Chen 自关联时间与计算成本](report-data/long/chen.png)
 
-[运行计划](report-data/long/reference.csv)覆盖 23 个方法与温度组合。Metropolis 的 β 为 0.80 至 1.00，TNMCMC-1、TNMCMC-2 为 0.80 至 1.20，间隔 0.05。两种张量更新取 χ=4。原始逐点预算未能完整确认，本次每点取 12 个无序种子（17 至 28），生产链长约为参考 τ 的 100 倍，至少 10000 轮，额外预热 10%。每轮更新两个复本，记录重叠绝对值的积分自关联时间。解读前需检查 6τ 与 10τ 窗口、前后半链均值和跨无序误差。
+**Chen 等。** [作者数据](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/figure_data)中图 2(a) 的表列出了每轮耗时，参考自关联时间取自补充图 S7 的 L=8 行。虚线表示参考值，实心点表示本次均值。β=1.0 时，M、T1、T2 的参考自关联时间分别为 43057.45、2475.95、307.41 轮。排序一致，但绝对值差距明显，硬件和更新细节也有差异。
+
+**统计限制。** T1 在 β=0.80、种子 25 时未得到有限的 τ₁₀，该组 τ₁₀ 均值保留为 NaN。其余 275 条链中，44 条的两种截窗估计相差超过 τ₆ 的 20%。[逐链数据](report-data/long/chains.csv)包含前后半链的绝对重叠均值，[汇总表](report-data/long/chen_summary.csv)中的 `tau6_sem` 为 12 个无序实例的样本标准差除以 √12。
+
+[运行计划](report-data/long/reference.csv)覆盖 23 个方法与温度组合。Metropolis 的 β 为 0.80 至 1.00，TNMCMC-1、TNMCMC-2 为 0.80 至 1.20，间隔 0.05。两种张量更新取 χ=4。原始逐点预算未能完整确认，本次每点取 12 个无序种子（17 至 28），生产链长约为参考 τ 的 100 倍，至少 10000 轮，额外预热 10%。每轮更新两个复本，记录重叠绝对值的积分自关联时间。
 
 [Julia 实现](scripts/papers/engine.jl)改编自 [Fermichen99/TNMCMC](https://github.com/Fermichen99/TNMCMC/tree/2ae02b7a7659c46b39654a787b99f057b5f06bda/src)，保留[原 MIT 许可](scripts/papers/TNMCMC/LICENSE)。[张量收缩代码](scripts/papers/tensor_fixed.jl)以 Julia 数组运算替代 OMEinsum，按同一个提议分布计算原切片与候选切片的对数概率，条件概率设 10⁻¹⁴ 下限再归一化。接受判定使用完整能量差。每轮沿一个轴遍历所有单层或相邻双层窗口，轮换三轴，未加入作者 Simu.jl 的额外局域扫描。这里按论文算法独立复算，更新细节与作者程序有差异。
 

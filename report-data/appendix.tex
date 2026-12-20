@@ -1,7 +1,7 @@
 \begingroup\setlength{\parindent}{0pt}\setlength{\parskip}{2pt}\small
 \clearpage\phantomsection\pdfbookmark[1]{附录 A　问题一：采样效率与误差}{pageA}
 \noindent{\large\bfseries 附录 A　问题一：采样效率与误差}\label{app:A}\par\smallskip\hrule\medskip
-\noindent 主实验使用 Linux 单线程 CPU。附录 B（第~\pageref{app:B} 页）给出架构实验，C（第~\pageref{app:C} 页）给出去噪实验，D（第~\pageref{app:D} 页）收录两篇原论文的阶段复现，E（第~\pageref{app:E} 页）比较设备，F（第~\pageref{app:F} 页）列出初验，G（第~\pageref{app:G} 页）提供代码和复现命令。\par\medskip
+\noindent 主实验使用 Linux 单线程 CPU。附录 B（第~\pageref{app:B} 页）给出架构实验，C（第~\pageref{app:C} 页）给出去噪实验，D（第~\pageref{app:D} 页）收录两篇原论文的完整复现，E（第~\pageref{app:E} 页）比较设备，F（第~\pageref{app:F} 页）列出初验，G（第~\pageref{app:G} 页）提供代码和复现命令。\par\medskip
 \noindent%
 \begin{minipage}[t]{.49\linewidth}\centering\includegraphics[width=\linewidth]{benchmarks/three-questions/study/sampling-tau.pdf}\captionof{figure}{主实验：温度与能量自关联时间}\label{fig:first}\end{minipage}\hfill%
 \begin{minipage}[t]{.49\linewidth}\centering\includegraphics[width=\linewidth]{benchmarks/three-questions/study/sampling-cost.pdf}\captionof{figure}{主实验：计算成本与自由能误差}\label{fig:second}\end{minipage}\par\medskip
@@ -342,95 +342,81 @@ $D$ 为总变差距离；$\Delta e$ 和 $\Delta m$ 分别表示每自旋能量�
 比较同一种子的相同步数可固定去噪网络的参数。不同种子间的变动包括初始化与训练抽样的影响。这里用精确平衡样本训练，不能据此估算大格点生成训练集所需的时间。
 \clearpage\phantomsection\pdfbookmark[1]{附录 D　原论文复现：Wu 等的周期铁磁方格}{pageD}
 \noindent{\large\bfseries 附录 D　原论文复现：Wu 等的周期铁磁方格}\label{app:D}\par\smallskip\hrule\medskip
-\noindent 截至 2026-12-12 13:27（北京时间），Wu 已完成 9/40 个训练点，Chen 已完成 15/276 条链。以下仅列已完成的结果。长期任务与问题一的同模型对照分开统计。\par\medskip
-\par\smallskip\begingroup\centering\includegraphics[width=1\linewidth]{report-data/long/wu.pdf}\par\captionof{figure}{Wu 等图 2(a) 的阶段复算。左侧放大 $\beta\geq0.38$ 区间，右侧展示相对误差。}\label{fig:wu}\par\endgroup\medskip
-\par\smallskip\begingroup\centering\captionof{table}{周期方格的独立评估与训练期最低百步滑动均值}\label{tab:wueval}
-\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.08}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
-模型 & $\beta$ & 估计值 & 标准误 & 精确值 & 相对误差（\%） & 百步最低均值\\\midrule
-made3 & 0.1 & -7.0315705 & 1.19e-4 & -7.0323124 & 0.010550 & -7.0316310\\
-made3 & 0.2 & -3.6713745 & 1.05e-4 & -3.6726541 & 0.034841 & -3.6715338\\
-made3 & 0.3 & -2.6334298 & 1.01e-4 & -2.6351983 & 0.067111 & -2.6335287\\
-made3 & 0.4 & -2.1978053 & 9.34e-5 & -2.1995005 & 0.077070 & -2.1977398\\
-made3 & 0.5 & -2.0565278 & 4.44e-5 & -2.0570016 & 0.023034 & -2.0564894\\
-made3 & 0.6 & -2.0206365 & 3.53e-5 & -2.0214000 & 0.037771 & -2.0206064\\
-made3 & 0.7 & -2.0093966 & 2.05e-5 & -2.0098988 & 0.024985 & -2.0094112\\
-made3 & 0.8 & -2.0054871 & 9.70e-6 & -2.0056482 & 0.008034 & -2.0054906\\
-made3 & 0.9 & -2.0038401 & 5.50e-6 & -2.0038863 & 0.002307 & -2.0038415\\
+\noindent 2026-12-15 07:37（北京时间）完成汇总。Wu 的 40/40 个训练点与 Chen 的 276/276 条双复本链全部完成。两项实验采用各自的物理模型，与附录 A 分开比较。\par\medskip
+\par\smallskip\begingroup\centering\includegraphics[width=1\linewidth]{report-data/long/wu.pdf}\par\captionof{figure}{Wu 等图 2(a) 的复算。左图放大 $\beta\geq0.38$ 区间，右图给出全部温度的绝对相对误差。}\label{fig:wu}\par\endgroup\medskip
+\par\smallskip\begingroup\centering\captionof{table}{每自旋精确自由能与四种网络的绝对相对误差（百分数）}\label{tab:wueval}
+\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+$\beta$ & 精确值 & MADE3 & MADE6 & Conv3 & Conv6\\\midrule
+0.1 & -7.032312 & 0.010550 & 0.005515 & 0.001351 & 0.043674\\
+0.2 & -3.672654 & 0.034841 & 0.027157 & 0.004925 & 0.165723\\
+0.3 & -2.635198 & 0.067111 & 0.030247 & 0.026801 & 0.027848\\
+0.4 & -2.199500 & 0.077070 & 0.042499 & 0.076622 & 0.067930\\
+0.5 & -2.057002 & 0.023034 & 0.016246 & 0.011650 & 0.009697\\
+0.6 & -2.021400 & 0.037771 & 0.005953 & 0.001071 & 0.005880\\
+0.7 & -2.009899 & 0.024985 & 0.012460 & 0.002285 & 0.001295\\
+0.8 & -2.005648 & 0.008034 & 0.007591 & 0.000343 & 0.000389\\
+0.9 & -2.003886 & 0.002307 & 0.002266 & 0.000118 & 0.041168\\
+1.0 & -2.003056 & 0.000575 & 0.000895 & 0.000086 & 0.017394\\
+均值 & -- & 0.028628 & 0.015083 & 0.012525 & 0.038100\\
+最大值 & -- & 0.077070 & 0.042499 & 0.076622 & 0.165723\\
 \bottomrule\end{tabular*}\par\endgroup\medskip
-\par\smallskip\begingroup\centering\captionof{table}{十个温度的解析与近似参考值}\label{tab:wuref}
-\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.08}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
-$\beta$ & 有限周期格精确值 & 朴素平均场 & Bethe 近似\\\midrule
-0.1 & -7.0323124 & -6.9314718 & -7.0313056\\
-0.2 & -3.6726541 & -3.4657359 & -3.6644166\\
-0.3 & -2.6351983 & -2.3908226 & -2.6060957\\
-0.4 & -2.1995005 & -2.1166572 & -2.1653335\\
-0.5 & -2.0570016 & -2.0393421 & -2.0496057\\
-0.6 & -2.0214000 & -2.0142394 & -2.0166728\\
-0.7 & -2.0098988 & -2.0053862 & -2.0060015\\
-0.8 & -2.0056482 & -2.0020977 & -2.0022593\\
-0.9 & -2.0038863 & -2.0008337 & -2.0008771\\
-1.0 & -2.0030559 & -2.0003363 & -2.0003482\\
-\bottomrule\end{tabular*}\par\endgroup\medskip
-每个点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。独立抽取 4000 个样本，标准误仅描述固定权重后的抽样误差。平均场与 Bethe 曲线为均匀自洽解。
+每点使用 $16\times16$ 周期格、种子 42、批量 1000、退火率 0.998，训练步号 0 至 10000。固定权重后独立抽取 4000 个样本。40 点中有 39 点误差低于 $0.1\%$。Conv3 在 7 个温度上误差最小，MADE6 的最大误差最低。单个种子不足以判定深度的普遍收益。\par\smallskip
+在 $\beta=0.4$，MADE6 的每自旋自由能为 $-2.198566$，误差为 $0.04250\%$，均匀场 NMF 和 Bethe 的误差分别为 $3.7665\%$ 和 $1.5534\%$。在 $\beta=1$，Conv6 的 4000 个评估值完全相同，样本标准误为零，仍有 $0.01739\%$ 的偏差。仅凭这些数值无法判断构型覆盖程度。
 \clearpage\phantomsection\pdfbookmark[1]{D.2　Chen 等的三维 EA 自旋玻璃}{pageD2}
 \noindent{\large\bfseries D.2　Chen 等的三维 EA 自旋玻璃}\label{app:D2}\par\smallskip\hrule\medskip
 \noindent 采用 $8^3$ 开边界、等概率正负键。M、T1、T2 分别表示局域 Metropolis、单层和双层 TNMCMC。两种张量算法均取 $\chi=4$。每个无序实例用两个独立复本观测 $\lvert q\rvert$。\par\medskip
-\par\smallskip\begingroup\centering\includegraphics[width=1\linewidth]{report-data/long/chen.pdf}\par\captionof{figure}{Chen 等图 2(a) 的阶段复算。虚线为作者公开的参考数据，点为本次完成链的均值。}\label{fig:chen}\par\endgroup\medskip
-\par\smallskip\begingroup\centering\captionof{table}{已完成的全部双复本链及截窗敏感性}\label{tab:chen}
-\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.15}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}\toprule
-法 & $\beta$ & 无序种子 & 生产轮数 & $\tau_6$ & $\tau_{10}$ & 毫秒/轮 & $\tau_6 t_s$/秒 & 接受率 & 前半均值 & 后半均值\\\midrule
-M & 0.8 & 17 & 92000 & 537.46 & 512.04 & 0.052 & 0.0281 & -- & 0.3023 & 0.3118\\
-M & 0.85 & 17 & 120000 & 843.14 & 747.94 & 0.051 & 0.0428 & -- & 0.3560 & 0.3106\\
-M & 0.9 & 17 & 468000 & 1377.70 & 1332.06 & 0.048 & 0.0662 & -- & 0.4735 & 0.4522\\
-M & 0.95 & 17 & 1563000 & 2957.44 & 3549.89 & 0.047 & 0.1388 & -- & 0.5135 & 0.5220\\
-M & 1.0 & 17 & 4306000 & 6413.80 & 6263.81 & 0.047 & 0.3000 & -- & 0.5473 & 0.5423\\
-T1 & 0.8 & 17 & 23000 & 177.42 & 166.87 & 19.216 & 3.4094 & 1.0000 & 0.3050 & 0.3388\\
-T1 & 0.85 & 17 & 52000 & 443.49 & 377.88 & 18.760 & 8.3196 & 1.0000 & 0.3380 & 0.2981\\
-T1 & 0.9 & 17 & 64000 & 649.88 & 797.89 & 19.227 & 12.4950 & 1.0000 & 0.4938 & 0.3951\\
-T1 & 0.95 & 17 & 103000 & 813.15 & 714.89 & 19.376 & 15.7559 & 1.0000 & 0.5078 & 0.5204\\
-T2 & 0.8 & 17 & 10000 & 28.50 & 25.50 & 39.651 & 1.1300 & 0.9774 & 0.2801 & 0.2920\\
-T2 & 0.85 & 17 & 10000 & 47.26 & 42.16 & 39.653 & 1.8742 & 0.9809 & 0.3881 & 0.3290\\
-T2 & 0.9 & 17 & 13000 & 44.45 & 71.27 & 39.185 & 1.7420 & 0.9829 & 0.4789 & 0.4084\\
-T2 & 0.95 & 17 & 25000 & 109.64 & 102.30 & 39.915 & 4.3765 & 0.9851 & 0.5287 & 0.4712\\
-T2 & 1.0 & 17 & 31000 & 130.22 & 118.27 & 39.308 & 5.1186 & 0.9865 & 0.5405 & 0.5331\\
-T2 & 1.05 & 17 & 60000 & 182.49 & 180.79 & 39.317 & 7.1752 & 0.9880 & 0.5881 & 0.5825\\
+\par\smallskip\begingroup\centering\includegraphics[width=1\linewidth]{report-data/long/chen.pdf}\par\captionof{figure}{Chen 等图 2(a) 的复算。虚线为作者参考值，实心点为本次 12 个无序实例的均值。}\label{fig:chen}\par\endgroup\medskip
+\par\smallskip\begingroup\centering\captionof{table}{积分自关联时间 $\tau_6$（轮）与逐链计算后取均值的成本 $\tau_6 t_s$（秒）}\label{tab:chen}
+\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+$\beta$ & M（轮） & T1（轮） & T2（轮） & M（秒） & T1（秒） & T2（秒）\\\midrule
+0.80 & 506.96 & 274.68 & 25.53 & 0.0246 & 5.1161 & 0.9971\\
+0.85 & 855.03 & 333.39 & 53.10 & 0.0412 & 6.2981 & 2.0741\\
+0.90 & 1604.58 & 526.06 & 64.02 & 0.0765 & 9.8838 & 2.4965\\
+0.95 & 2528.04 & 898.21 & 84.74 & 0.1193 & 17.0219 & 3.3414\\
+1.00 & 4738.22 & 1108.53 & 105.92 & 0.2227 & 20.6513 & 4.1260\\
+1.05 & -- & 1960.95 & 141.37 & -- & 37.3407 & 5.4469\\
+1.10 & -- & 2771.82 & 234.83 & -- & 52.9516 & 9.0594\\
+1.15 & -- & 4754.05 & 291.41 & -- & 90.7347 & 11.2567\\
+1.20 & -- & 9585.58 & 425.16 & -- & 182.7236 & 16.2120\\
 \bottomrule\end{tabular*}\par\endgroup\medskip
-$\tau_6$ 与 $\tau_{10}$ 采用两种自洽截窗倍数，前后半均值是生产阶段的平均绝对重叠。局域更新没有记录接受率，以短横线表示。各点目前只有一个无序实例，不能估计跨无序的标准误。
-\clearpage\phantomsection\pdfbookmark[1]{D.3　自旋玻璃的参考值、计划与完成情况}{pageD3}
-\noindent{\large\bfseries D.3　自旋玻璃的参考值、计划与完成情况}\label{app:D3}\par\smallskip\hrule\medskip
-\noindent 参考自关联时间和误差来自作者公开的补充图 S7 中 L=8 的数据。参考每轮耗时来自图 2(a) 的时间表。两者与本次独立运行的结果分列；空缺项表示尚未完成。\par\medskip
-\par\smallskip\begingroup\centering\captionof{table}{三种方法共 23 个温度组合，每个组合计划 12 个无序实例}\label{tab:plan}
-\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.32}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}\toprule
-法 & $\beta$ & 参考 $\tau$ & 参考误差 & 参考毫秒/轮 & 预热 & 生产 & 已完成 & 本次 $\tau_6$\\\midrule
-M & 0.8 & 919.48 & 9.97 & 1 & 9200 & 92000 & 1 & 537.46\\
-M & 0.85 & 1195.01 & 16.20 & 1 & 12000 & 120000 & 1 & 843.14\\
-M & 0.9 & 4674.19 & 141.61 & 1 & 46800 & 468000 & 1 & 1377.70\\
-M & 0.95 & 15623.28 & 974.53 & 1 & 156300 & 1563000 & 1 & 2957.44\\
-M & 1.0 & 43057.45 & 4745.07 & 1 & 430600 & 4306000 & 1 & 6413.80\\
-T1 & 0.8 & 225.75 & 2.81 & 22 & 2300 & 23000 & 1 & 177.42\\
-T1 & 0.85 & 512.58 & 11.18 & 22 & 5200 & 52000 & 1 & 443.49\\
-T1 & 0.9 & 630.83 & 16.79 & 22 & 6400 & 64000 & 1 & 649.88\\
-T1 & 0.95 & 1023.17 & 35.23 & 22 & 10300 & 103000 & 1 & 813.15\\
-T1 & 1.0 & 2475.95 & 184.29 & 22 & 24800 & 248000 & 0 & --\\
-T1 & 1.05 & 3701.75 & 242.20 & 22 & 37100 & 371000 & 0 & --\\
-T1 & 1.1 & 8050.73 & 854.75 & 22 & 80600 & 806000 & 0 & --\\
-T1 & 1.15 & 11533.15 & 1742.22 & 22 & 115400 & 1154000 & 0 & --\\
-T1 & 1.2 & 20351.95 & 6034.93 & 22 & 203600 & 2036000 & 0 & --\\
-T2 & 0.8 & 33.80 & 0.16 & 39.5 & 1000 & 10000 & 1 & 28.50\\
-T2 & 0.85 & 66.69 & 0.51 & 39.5 & 1000 & 10000 & 1 & 47.26\\
-T2 & 0.9 & 123.74 & 1.41 & 39.5 & 1300 & 13000 & 1 & 44.45\\
-T2 & 0.95 & 243.87 & 4.26 & 39.5 & 2500 & 25000 & 1 & 109.64\\
-T2 & 1.0 & 307.41 & 6.43 & 39.5 & 3100 & 31000 & 1 & 130.22\\
-T2 & 1.05 & 592.35 & 18.23 & 39.5 & 6000 & 60000 & 1 & 182.49\\
-T2 & 1.1 & 1042.84 & 44.29 & 39.5 & 10500 & 105000 & 0 & --\\
-T2 & 1.15 & 1162.46 & 54.34 & 39.5 & 11700 & 117000 & 0 & --\\
-T2 & 1.2 & 2386.54 & 161.50 & 39.5 & 23900 & 239000 & 0 & --\\
+按温度与无序种子配对，T2 在与 M 共同测试的 60 对中均以更少轮数去相关，实际成本却均高于 M。$\beta=1$ 时 M 和 T2 每轮分别耗时 0.0471 和 38.85 毫秒，T2 的平均自关联时间缩短至 M 的 $1/44.7$，平均成本仍为 M 的 18.5 倍。$\beta>1$ 未运行 M，表中以短横线标出。\par\smallskip
+T2 对 T1 的 108 对比较中，107 对的自关联时间更短，106 对的实际成本更低。$\beta=1.2$ 时 T1 和 T2 的平均成本分别为 182.72 和 16.21 秒。同一无序实例在多个温度下重复使用，配对计数仅描述本批结果。
+\clearpage\phantomsection\pdfbookmark[1]{D.3　自旋玻璃的参考值与统计误差}{pageD3}
+\noindent{\large\bfseries D.3　自旋玻璃的参考值与统计误差}\label{app:D3}\par\smallskip\hrule\medskip
+\noindent 参考自关联时间及误差取自作者补充图 S7 的 $L=8$ 数据，图 2(a) 的参考每轮耗时依次为 1、22、39.5 毫秒。本次各组取无序种子 17 至 28，标准误按 12 个实例的样本标准差除以 $\sqrt{12}$ 计算。\par\medskip
+\par\smallskip\begingroup\centering\captionof{table}{23 组双复本链的生产轮数及两种自洽截窗估计（单位均为轮）}\label{tab:plan}
+\linespread{1.0}\fontsize{9}{11}\selectfont\setlength{\tabcolsep}{3.4pt}\renewcommand{\arraystretch}{1.24}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}\toprule
+法 & $\beta$ & 生产轮数 & 参考 $\tau$ & 参考误差 & 本次 $\tau_6$ & 标准误 & 本次 $\tau_{10}$\\\midrule
+M & 0.8 & 92000 & 919.48 & 9.97 & 506.96 & 136.33 & 559.68\\
+M & 0.85 & 120000 & 1195.01 & 16.20 & 855.03 & 208.28 & 786.74\\
+M & 0.9 & 468000 & 4674.19 & 141.61 & 1604.58 & 635.77 & 1689.11\\
+M & 0.95 & 1563000 & 15623.28 & 974.53 & 2528.04 & 466.82 & 3010.56\\
+M & 1.0 & 4306000 & 43057.45 & 4745.07 & 4738.22 & 1349.98 & 4757.22\\
+T1 & 0.8 & 23000 & 225.75 & 2.81 & 274.68 & 125.78 & --\\
+T1 & 0.85 & 52000 & 512.58 & 11.18 & 333.39 & 68.42 & 312.17\\
+T1 & 0.9 & 64000 & 630.83 & 16.79 & 526.06 & 117.02 & 489.34\\
+T1 & 0.95 & 103000 & 1023.17 & 35.23 & 898.21 & 378.16 & 775.28\\
+T1 & 1.0 & 248000 & 2475.95 & 184.29 & 1108.53 & 263.54 & 1056.77\\
+T1 & 1.05 & 371000 & 3701.75 & 242.20 & 1960.95 & 521.88 & 1954.52\\
+T1 & 1.1 & 806000 & 8050.73 & 854.75 & 2771.82 & 509.76 & 2674.99\\
+T1 & 1.15 & 1154000 & 11533.15 & 1742.22 & 4754.05 & 1249.46 & 4731.54\\
+T1 & 1.2 & 2036000 & 20351.95 & 6034.93 & 9585.58 & 3080.58 & 8821.97\\
+T2 & 0.8 & 10000 & 33.80 & 0.16 & 25.53 & 5.43 & 25.41\\
+T2 & 0.85 & 10000 & 66.69 & 0.51 & 53.10 & 21.08 & 47.23\\
+T2 & 0.9 & 13000 & 123.74 & 1.41 & 64.02 & 14.77 & 65.75\\
+T2 & 0.95 & 25000 & 243.87 & 4.26 & 84.74 & 23.07 & 84.04\\
+T2 & 1.0 & 31000 & 307.41 & 6.43 & 105.92 & 17.38 & 113.65\\
+T2 & 1.05 & 60000 & 592.35 & 18.23 & 141.37 & 52.43 & 153.82\\
+T2 & 1.1 & 105000 & 1042.84 & 44.29 & 234.83 & 73.75 & 267.47\\
+T2 & 1.15 & 117000 & 1162.46 & 54.34 & 291.41 & 74.48 & 273.27\\
+T2 & 1.2 & 239000 & 2386.54 & 161.50 & 425.16 & 108.85 & 503.02\\
 \bottomrule\end{tabular*}\par\endgroup\medskip
-无序种子取 17 至 28。原文逐点预热和生产预算未完全给出。本次生产链长按约 $100\tau$ 取整，至少一万轮，另加 10\% 预热。每轮沿一个轴访问所有单层或相邻双层，轮间轮换轴向。接受判定采用完整能量差与新旧切片的对数提议概率，未混入附加的局域扫描。每轮耗时包含两个复本，与论文的硬件和实现存在差异。
+原文逐点预算未完全给出。本次生产链长约为参考 $\tau$ 的 100 倍，至少一万轮，另加 10\% 预热。张量更新轮换三轴，沿选定轴遍历单层或相邻双层，以完整能量差和正反提议概率校正，未加入作者程序的额外局域扫描。计时包含两个复本。\par\smallskip
+$\tau_6$ 与 $\tau_{10}$ 分别取 6 和 10 倍自洽截窗。T1 在 $\beta=0.80$ 的种子 25 无法确定后一窗口，该组不报 $\tau_{10}$ 均值。其余 275 条链中有 44 条满足 $\lvert\tau_{10}/\tau_6-1\rvert>20\%$。逐链估计及前后半链均值见 \texttt{report-data/long/chains.csv}。\par\smallskip
+在 $\beta=1$，M 的参考自关联时间约为本次的 9.1 倍。三种算法的自关联时间排序与参考一致，但绝对值仍有明显差距。有限无序样本、截窗敏感性和更新细节限制定量比较，跨硬件耗时也不能直接换算。
 \clearpage\phantomsection\pdfbookmark[1]{附录 E　早期预算复现：Windows CPU}{pageE}
 \noindent{\large\bfseries 附录 E　早期预算复现：Windows CPU}\label{app:E}\par\smallskip\hrule\medskip
 \noindent Windows 使用 Ryzen 5 6600H 单线程，Linux GPU 使用 RTX 5090 D v2。两批均沿用相同的尺寸、温度、训练步数及种子。图表按设备分别保留，正文的主要计时来自附录 A。\par\medskip
